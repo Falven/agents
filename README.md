@@ -4,13 +4,13 @@ Repository for installable agent skills and future agent-related artifacts.
 
 ### Install All Skills Globally
 
-With Node.js and npm installed, run this command from the repo:
+With Node.js and pnpm installed, run this command from the repo:
 
 ```bash
-npm run install:skills
+pnpm run install:skills
 ```
 
-This installs all skills from the local checkout at user scope for every agent supported by the `skills` CLI. No separate `npm install` is needed.
+This installs all skills from the local checkout at user scope for every agent supported by the `skills` CLI. No separate `pnpm install` is needed.
 
 ### Operator Install With `skills`
 
