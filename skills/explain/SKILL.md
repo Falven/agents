@@ -4,7 +4,7 @@ description: Help the user understand the current topic visually with concise di
 disable-model-invocation: true
 ---
 
-Help the user understand the current topic of conversation visually. Skip the preamble and keep prose brief using ASD-STE100 Simplified Technical English, and use the ubiquitous language from `GLOSSARY.md` (follow `GLOSSARY-MAP.md` to the right one if the repo has more than one). Pick the smallest view that makes the key point clear.
+Help the user understand the current topic of conversation visually. Skip the preamble and keep prose brief using ASD-STE100 Simplified Technical English, and use the ubiquitous language from `GLOSSARY.md` (follow `GLOSSARY-MAP.md` to the right one if the repo has more than one). Define all terms first before using them. Pick the smallest view that makes the key point clear.
 
 - Show logic or an algorithm as pseudocode:
 
