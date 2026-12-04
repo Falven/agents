@@ -2,6 +2,6 @@
   "name": "agents",
   "private": true,
   "scripts": {
-    "install:skills": "npx --yes skills add . -g --agent '*' --skill '*' -y"
+    "install:skills": "pnpm dlx skills add . -g --agent '*' --skill '*' -y"
   }
 }
