@@ -1,0 +1,5 @@
+interface:
+  display_name: "Visualize"
+  short_description: "Show an interactive visual inline in the conversation with the html_preview and html_render tools."
+policy:
+  allow_implicit_invocation: false
