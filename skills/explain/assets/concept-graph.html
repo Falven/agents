@@ -1,0 +1,590 @@
+<div class="cg" id="concept-graph">
+  <style>
+    #concept-graph .cg-stage {
+      position: relative;
+      width: 100%;
+      margin-top: calc(var(--font-size-base) * 0.5);
+    }
+    #concept-graph .cg-edges {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+    #concept-graph .cg-edge {
+      opacity: 0.45;
+      transition: opacity 0.15s;
+    }
+    #concept-graph .cg-edge line {
+      stroke: var(--muted-foreground);
+      stroke-width: 1.25;
+    }
+    #concept-graph .cg-edge polygon {
+      fill: var(--muted-foreground);
+    }
+    #concept-graph .cg-edge.cg-on {
+      opacity: 1;
+    }
+    #concept-graph .cg-edge.cg-on line {
+      stroke: var(--foreground);
+      stroke-width: 1.5;
+    }
+    #concept-graph .cg-edge.cg-on polygon {
+      fill: var(--foreground);
+    }
+    #concept-graph .cg-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      margin: 0;
+      padding: 6px 10px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      font: inherit;
+      font-weight: 400;
+      text-align: center;
+      white-space: nowrap;
+      opacity: 0.78;
+      transition: opacity 0.15s, background-color 0.15s, color 0.15s;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #concept-graph .cg-node.cg-drag {
+      z-index: 1;
+      cursor: grabbing;
+    }
+    #concept-graph.cg-narrow .cg-node {
+      padding: 4px 7px;
+      border-radius: 8px;
+      font-size: calc(var(--font-size-base) * 6 / 7);
+    }
+    #concept-graph .cg-node.cg-near {
+      opacity: 1;
+    }
+    #concept-graph .cg-node.cg-on {
+      opacity: 1;
+      background: var(--primary);
+      color: var(--primary-foreground);
+      font-weight: 500;
+    }
+    #concept-graph .cg-detail {
+      margin-top: calc(var(--font-size-base) * 1);
+    }
+    #concept-graph .cg-detail p {
+      margin-top: calc(var(--font-size-base) * 0.25);
+    }
+    #concept-graph .cg-detail ul {
+      list-style: none;
+      margin: calc(var(--font-size-base) * 0.5) 0 0;
+      padding: 0;
+    }
+    #concept-graph .cg-link {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #concept-graph .cg-node,
+      #concept-graph .cg-edge {
+        transition: none;
+      }
+    }
+  </style>
+  <h2 class="cg-title"></h2>
+  <div class="cg-stage">
+    <svg class="cg-edges" role="img"></svg>
+  </div>
+  <div class="card cg-detail" aria-live="polite">
+    <h3></h3>
+    <p></p>
+    <ul class="text-small"></ul>
+  </div>
+</div>
+<script type="application/json" id="concept-graph-data">__GRAPH_DATA__</script>
+<script>
+  (function () {
+    var SVG_NS = "http://www.w3.org/2000/svg";
+    var data = JSON.parse(document.getElementById("concept-graph-data").textContent);
+    var root = document.getElementById("concept-graph");
+    var stage = root.querySelector(".cg-stage");
+    var svg = root.querySelector(".cg-edges");
+    var detailTitle = root.querySelector(".cg-detail h3");
+    var detailText = root.querySelector(".cg-detail p");
+    var detailList = root.querySelector(".cg-detail ul");
+
+    var nodes = data.nodes;
+    var count = nodes.length;
+    var indexOf = {};
+    nodes.forEach(function (node, i) {
+      indexOf[node.id] = i;
+    });
+    var edges = data.edges.map(function (edge) {
+      return { a: indexOf[edge.from], b: indexOf[edge.to], relation: edge.relation };
+    });
+    var selected = indexOf[data.focus];
+
+    root.querySelector(".cg-title").textContent = data.title;
+    svg.setAttribute(
+      "aria-label",
+      "Network of " + count + " concepts joined by " + edges.length + " relations"
+    );
+
+    // Break a long name into two balanced lines.
+    function wrapName(name) {
+      if (name.length <= 14 || name.indexOf(" ") < 0) return [name];
+      var best = null;
+      for (var i = 0; i < name.length; i++) {
+        if (name[i] !== " ") continue;
+        var longest = Math.max(i, name.length - i - 1);
+        if (best === null || longest < best.longest) best = { at: i, longest: longest };
+      }
+      return [name.slice(0, best.at), name.slice(best.at + 1)];
+    }
+
+    var buttons = nodes.map(function (node, i) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "cg-node cursor-interaction";
+      button.setAttribute("data-tooltip", node.text);
+      button.setAttribute("aria-label", node.name);
+      wrapName(node.name).forEach(function (line, lineIndex) {
+        if (lineIndex > 0) button.appendChild(document.createElement("br"));
+        button.appendChild(document.createTextNode(line));
+      });
+      button.addEventListener("click", function () {
+        if (suppressClick) {
+          suppressClick = false;
+          return;
+        }
+        select(i);
+      });
+      makeMovable(button, i);
+      stage.appendChild(button);
+      return button;
+    });
+
+    var edgeEls = edges.map(function () {
+      var group = document.createElementNS(SVG_NS, "g");
+      group.setAttribute("class", "cg-edge");
+      var line = document.createElementNS(SVG_NS, "line");
+      var head = document.createElementNS(SVG_NS, "polygon");
+      group.appendChild(line);
+      group.appendChild(head);
+      svg.appendChild(group);
+      return { group: group, line: line, head: head };
+    });
+
+    // ---- Layout: seeded force simulation, then box collision, then keep the best of several seeds.
+
+    function mulberry32(seed) {
+      return function () {
+        seed = (seed + 0x6d2b79f5) | 0;
+        var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function segmentsCross(p1, p2, p3, p4) {
+      function side(a, b, c) {
+        return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+      }
+      var d1 = side(p3, p4, p1);
+      var d2 = side(p3, p4, p2);
+      var d3 = side(p1, p2, p3);
+      var d4 = side(p1, p2, p4);
+      return d1 * d2 < 0 && d3 * d4 < 0;
+    }
+
+    // True when the segment a-b passes through the box at c, grown by pad.
+    function segmentHitsBox(a, b, c, size, pad) {
+      var hw = size.w / 2 + pad;
+      var hh = size.h / 2 + pad;
+      var t0 = 0;
+      var t1 = 1;
+      var dx = b.x - a.x;
+      var dy = b.y - a.y;
+      var checks = [
+        [-dx, a.x - (c.x - hw)],
+        [dx, c.x + hw - a.x],
+        [-dy, a.y - (c.y - hh)],
+        [dy, c.y + hh - a.y]
+      ];
+      for (var i = 0; i < 4; i++) {
+        var p = checks[i][0];
+        var q = checks[i][1];
+        if (p === 0) {
+          if (q < 0) return false;
+        } else {
+          var r = q / p;
+          if (p < 0) {
+            if (r > t1) return false;
+            if (r > t0) t0 = r;
+          } else {
+            if (r < t0) return false;
+            if (r < t1) t1 = r;
+          }
+        }
+      }
+      return true;
+    }
+
+    function clamp(pos, sizes, width, height) {
+      for (var i = 0; i < count; i++) {
+        var hw = sizes[i].w / 2 + 2;
+        var hh = sizes[i].h / 2 + 2;
+        pos[i].x = Math.min(width - hw, Math.max(hw, pos[i].x));
+        pos[i].y = Math.min(height - hh, Math.max(hh, pos[i].y));
+      }
+    }
+
+    function simulate(seed, sizes, width, height) {
+      var random = mulberry32(seed + 1);
+      var side = Math.sqrt(width * height);
+      var ideal = Math.sqrt((side * side) / count) * 0.85;
+      var pos = [];
+      var i, j, e;
+      for (i = 0; i < count; i++) {
+        pos.push({ x: side * (0.1 + 0.8 * random()), y: side * (0.1 + 0.8 * random()) });
+      }
+      var steps = 300;
+      for (var step = 0; step < steps; step++) {
+        var heat = ideal * 0.6 * (1 - step / steps) + 0.5;
+        var move = pos.map(function () {
+          return { x: 0, y: 0 };
+        });
+        for (i = 0; i < count; i++) {
+          for (j = i + 1; j < count; j++) {
+            var dx = pos[i].x - pos[j].x;
+            var dy = pos[i].y - pos[j].y;
+            var dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
+            var push = (ideal * ideal) / dist;
+            move[i].x += (dx / dist) * push;
+            move[i].y += (dy / dist) * push;
+            move[j].x -= (dx / dist) * push;
+            move[j].y -= (dy / dist) * push;
+          }
+        }
+        for (e = 0; e < edges.length; e++) {
+          var a = edges[e].a;
+          var b = edges[e].b;
+          var ex = pos[a].x - pos[b].x;
+          var ey = pos[a].y - pos[b].y;
+          var length = Math.sqrt(ex * ex + ey * ey) || 0.01;
+          var pull = (length * length) / ideal;
+          move[a].x -= (ex / length) * pull;
+          move[a].y -= (ey / length) * pull;
+          move[b].x += (ex / length) * pull;
+          move[b].y += (ey / length) * pull;
+        }
+        for (i = 0; i < count; i++) {
+          move[i].x += (side / 2 - pos[i].x) * 0.6;
+          move[i].y += (side / 2 - pos[i].y) * 0.6;
+          var size = Math.sqrt(move[i].x * move[i].x + move[i].y * move[i].y) || 0.01;
+          var limited = Math.min(size, heat);
+          pos[i].x += (move[i].x / size) * limited;
+          pos[i].y += (move[i].y / size) * limited;
+        }
+      }
+
+      // Stretch the result to fill the stage.
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (i = 0; i < count; i++) {
+        minX = Math.min(minX, pos[i].x);
+        maxX = Math.max(maxX, pos[i].x);
+        minY = Math.min(minY, pos[i].y);
+        maxY = Math.max(maxY, pos[i].y);
+      }
+      var marginX = 0, marginY = 0;
+      for (i = 0; i < count; i++) {
+        marginX = Math.max(marginX, sizes[i].w / 2 + 2);
+        marginY = Math.max(marginY, sizes[i].h / 2 + 2);
+      }
+      for (i = 0; i < count; i++) {
+        pos[i].x = marginX + ((pos[i].x - minX) / (maxX - minX || 1)) * (width - 2 * marginX);
+        pos[i].y = marginY + ((pos[i].y - minY) / (maxY - minY || 1)) * (height - 2 * marginY);
+      }
+
+      // Separate boxes and move boxes off edges that pass through them.
+      for (var pass = 0; pass < 240; pass++) {
+        var moved = false;
+        for (i = 0; i < count; i++) {
+          for (j = i + 1; j < count; j++) {
+            var gapX = (sizes[i].w + sizes[j].w) / 2 + 16 - Math.abs(pos[i].x - pos[j].x);
+            var gapY = (sizes[i].h + sizes[j].h) / 2 + 16 - Math.abs(pos[i].y - pos[j].y);
+            if (gapX <= 0 || gapY <= 0) continue;
+            moved = true;
+            if (gapX < gapY) {
+              var sx = pos[i].x < pos[j].x ? -1 : 1;
+              pos[i].x += (sx * gapX) / 2;
+              pos[j].x -= (sx * gapX) / 2;
+            } else {
+              var sy = pos[i].y < pos[j].y ? -1 : 1;
+              pos[i].y += (sy * gapY) / 2;
+              pos[j].y -= (sy * gapY) / 2;
+            }
+          }
+        }
+        for (e = 0; e < edges.length; e++) {
+          var from = pos[edges[e].a];
+          var to = pos[edges[e].b];
+          for (i = 0; i < count; i++) {
+            if (i === edges[e].a || i === edges[e].b) continue;
+            if (!segmentHitsBox(from, to, pos[i], sizes[i], 8)) continue;
+            moved = true;
+            var vx = to.x - from.x;
+            var vy = to.y - from.y;
+            var vl = Math.sqrt(vx * vx + vy * vy) || 1;
+            var nx = -vy / vl;
+            var ny = vx / vl;
+            var offset = (pos[i].x - from.x) * nx + (pos[i].y - from.y) * ny;
+            var direction = offset >= 0 ? 1 : -1;
+            pos[i].x += nx * direction * 4;
+            pos[i].y += ny * direction * 4;
+          }
+        }
+        clamp(pos, sizes, width, height);
+        if (!moved) break;
+      }
+      return pos;
+    }
+
+    function score(pos, sizes, width, height) {
+      var overlaps = 0, hits = 0, crossings = 0, lengthSum = 0;
+      var i, j, e, f;
+      for (i = 0; i < count; i++) {
+        for (j = i + 1; j < count; j++) {
+          if (
+            Math.abs(pos[i].x - pos[j].x) < (sizes[i].w + sizes[j].w) / 2 + 6 &&
+            Math.abs(pos[i].y - pos[j].y) < (sizes[i].h + sizes[j].h) / 2 + 6
+          ) {
+            overlaps++;
+          }
+        }
+      }
+      for (e = 0; e < edges.length; e++) {
+        var a = pos[edges[e].a];
+        var b = pos[edges[e].b];
+        lengthSum += Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+        for (i = 0; i < count; i++) {
+          if (i !== edges[e].a && i !== edges[e].b && segmentHitsBox(a, b, pos[i], sizes[i], 3)) hits++;
+        }
+        for (f = e + 1; f < edges.length; f++) {
+          if (
+            edges[e].a === edges[f].a || edges[e].a === edges[f].b ||
+            edges[e].b === edges[f].a || edges[e].b === edges[f].b
+          ) {
+            continue;
+          }
+          if (segmentsCross(a, b, pos[edges[f].a], pos[edges[f].b])) crossings++;
+        }
+      }
+      return {
+        blocked: overlaps + hits,
+        value: overlaps * 200 + hits * 60 + crossings * 10 + lengthSum / (width + height)
+      };
+    }
+
+    function bestLayout(sizes, width, narrow) {
+      var height = Math.max(300, Math.round((count * (narrow ? 13500 : 21000)) / width));
+      var best = null;
+      for (var attempt = 0; attempt < 5; attempt++) {
+        best = null;
+        for (var seed = 0; seed < 32; seed++) {
+          var pos = simulate(seed, sizes, width, height);
+          var result = score(pos, sizes, width, height);
+          if (best === null || result.value < best.result.value) {
+            best = { pos: pos, result: result, height: height };
+          }
+        }
+        if (best.result.blocked === 0) break;
+        height = Math.round(height * 1.15);
+      }
+      return best;
+    }
+
+    function borderPoint(center, size, toward, pad) {
+      var dx = toward.x - center.x;
+      var dy = toward.y - center.y;
+      var scaleX = dx === 0 ? Infinity : (size.w / 2 + pad) / Math.abs(dx);
+      var scaleY = dy === 0 ? Infinity : (size.h / 2 + pad) / Math.abs(dy);
+      var scale = Math.min(scaleX, scaleY);
+      return { x: center.x + dx * scale, y: center.y + dy * scale };
+    }
+
+    var lastWidth = 0;
+    var current = null;
+    var suppressClick = false;
+
+    // ---- Movable nodes: drag with a pointer, or use the arrow keys on a focused node.
+
+    function moveNode(i, x, y) {
+      var hw = current.sizes[i].w / 2 + 2;
+      var hh = current.sizes[i].h / 2 + 2;
+      current.pos[i].x = Math.min(current.width - hw, Math.max(hw, x));
+      current.pos[i].y = Math.min(current.height - hh, Math.max(hh, y));
+      draw();
+    }
+
+    function makeMovable(button, i) {
+      var grab = null;
+      button.addEventListener("pointerdown", function (event) {
+        if (!current || event.button > 0) return;
+        suppressClick = false;
+        grab = {
+          id: event.pointerId,
+          pointerX: event.clientX,
+          pointerY: event.clientY,
+          nodeX: current.pos[i].x,
+          nodeY: current.pos[i].y,
+          moved: false
+        };
+        button.setPointerCapture(event.pointerId);
+      });
+      button.addEventListener("pointermove", function (event) {
+        if (!grab || event.pointerId !== grab.id) return;
+        var dx = event.clientX - grab.pointerX;
+        var dy = event.clientY - grab.pointerY;
+        if (!grab.moved && dx * dx + dy * dy < 16) return;
+        grab.moved = true;
+        button.classList.add("cg-drag");
+        moveNode(i, grab.nodeX + dx, grab.nodeY + dy);
+      });
+      function release(event) {
+        if (!grab || event.pointerId !== grab.id) return;
+        suppressClick = grab.moved;
+        grab = null;
+        button.classList.remove("cg-drag");
+      }
+      button.addEventListener("pointerup", release);
+      button.addEventListener("pointercancel", release);
+      button.addEventListener("keydown", function (event) {
+        var step = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[event.key];
+        if (!step || !current) return;
+        event.preventDefault();
+        moveNode(i, current.pos[i].x + step[0], current.pos[i].y + step[1]);
+      });
+    }
+
+    function layout(force) {
+      var width = Math.round(stage.clientWidth);
+      if (!width || (!force && Math.abs(width - lastWidth) < 2)) return;
+      lastWidth = width;
+      var narrow = width < 560;
+      root.classList.toggle("cg-narrow", narrow);
+      var sizes = buttons.map(function (button) {
+        return { w: button.offsetWidth, h: button.offsetHeight };
+      });
+      var result = bestLayout(sizes, width, narrow);
+      current = { pos: result.pos, sizes: sizes, width: width, height: result.height };
+      stage.style.height = result.height + "px";
+      svg.setAttribute("viewBox", "0 0 " + width + " " + result.height);
+      draw();
+    }
+
+    function draw() {
+      var pos = current.pos;
+      var sizes = current.sizes;
+      buttons.forEach(function (button, i) {
+        button.style.left = pos[i].x + "px";
+        button.style.top = pos[i].y + "px";
+      });
+      edges.forEach(function (edge, e) {
+        var start = borderPoint(pos[edge.a], sizes[edge.a], pos[edge.b], 2);
+        var end = borderPoint(pos[edge.b], sizes[edge.b], pos[edge.a], 3);
+        var dx = end.x - start.x;
+        var dy = end.y - start.y;
+        var length = Math.sqrt(dx * dx + dy * dy) || 1;
+        var ux = dx / length;
+        var uy = dy / length;
+        var baseX = end.x - ux * 8;
+        var baseY = end.y - uy * 8;
+        var el = edgeEls[e];
+        el.line.setAttribute("x1", start.x);
+        el.line.setAttribute("y1", start.y);
+        el.line.setAttribute("x2", baseX);
+        el.line.setAttribute("y2", baseY);
+        el.head.setAttribute(
+          "points",
+          end.x + "," + end.y + " " +
+            (baseX - uy * 3.5) + "," + (baseY + ux * 3.5) + " " +
+            (baseX + uy * 3.5) + "," + (baseY - ux * 3.5)
+        );
+      });
+    }
+
+    // ---- Selection
+
+    function termElement(i) {
+      if (i === selected) {
+        var span = document.createElement("span");
+        span.textContent = nodes[i].name;
+        return span;
+      }
+      var link = document.createElement("button");
+      link.type = "button";
+      link.className = "cg-link cursor-interaction";
+      link.textContent = nodes[i].name;
+      link.addEventListener("click", function () {
+        select(i);
+      });
+      return link;
+    }
+
+    function select(i) {
+      selected = i;
+      var near = {};
+      edges.forEach(function (edge, e) {
+        var on = edge.a === selected || edge.b === selected;
+        edgeEls[e].group.classList.toggle("cg-on", on);
+        if (on) {
+          near[edge.a] = true;
+          near[edge.b] = true;
+        }
+      });
+      buttons.forEach(function (button, index) {
+        button.classList.toggle("cg-on", index === selected);
+        button.classList.toggle("cg-near", !!near[index] && index !== selected);
+        button.setAttribute("aria-pressed", index === selected ? "true" : "false");
+      });
+      detailTitle.textContent = nodes[selected].name;
+      detailText.textContent = nodes[selected].text;
+      detailList.textContent = "";
+      edges.forEach(function (edge) {
+        if (edge.a !== selected && edge.b !== selected) return;
+        var item = document.createElement("li");
+        item.appendChild(termElement(edge.a));
+        item.appendChild(document.createTextNode(" " + edge.relation + " "));
+        item.appendChild(termElement(edge.b));
+        detailList.appendChild(item);
+      });
+    }
+
+    select(selected);
+    layout(true);
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () {
+        layout(false);
+      }).observe(stage);
+    } else {
+      window.addEventListener("resize", function () {
+        layout(false);
+      });
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        layout(true);
+      });
+    }
+  })();
+</script>

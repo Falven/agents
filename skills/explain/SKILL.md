@@ -1,6 +1,6 @@
 ---
 name: explain
-description: Help the user understand the current topic visually with concise diagrams, code-shape sketches, and focused HTML artifacts.
+description: Help the user understand the current topic visually with concise diagrams, code-shape sketches, concept graphs, and focused HTML artifacts.
 disable-model-invocation: true
 ---
 
@@ -115,11 +115,15 @@ function expandSkill(command: string): string {
 }
 ```
 
-- For a visual UI, layout, state comparison, or concept too dense for Mermaid, write one focused HTML file — a diagram, an infographic, or a short slide deck, whichever fits the point. Match the product's colors, type, spacing, and components; use real labels and data; support desktop and mobile. Then open it for the user:
+- Show a subject as a concept graph when unknown terms are the obstacle: the user must learn six or more related terms before the key point is clear. Read [`concept-graph.md`](concept-graph.md) and do its steps:
 
+```text
+(Hash table) --finds a bucket with a--> (Hash function)
+(Hash function) --can cause a--> (Collision)
+(Collision) --is resolved by--> (Chaining)
 ```
-Bash(open path/to/explain-{description}.html)
-```
+
+- For a visual UI, layout, state comparison, or concept too dense for Mermaid, load the `visualize` skill and show one focused inline visual — a diagram, an infographic, or a mockup, whichever fits the point. Use real labels and data.
 
 ### guidance
 
