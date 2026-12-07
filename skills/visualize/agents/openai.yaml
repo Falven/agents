@@ -1,5 +1,6 @@
 interface:
   display_name: "Visualize"
-  short_description: "Show an interactive visual inline in the conversation with the html_preview and html_render tools."
+  short_description: "Turn ideas and data into interactive visuals"
+  default_prompt: "Use $visualize to create an interactive visual when a chart, map, diagram, simulation, 3D model, data explorer, or UI preview would make the result easier to understand or adjust."
 policy:
   allow_implicit_invocation: false

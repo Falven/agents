@@ -1,80 +1,309 @@
 ---
 name: visualize
-description: "Show an interactive visual inline in the conversation with the html_preview and html_render tools. Use proactively to show how something works, to answer 'what happens when' or 'what changes if', to compare or inspect data, and for charts, maps, simulations, and UI mockups."
+description: "Create visualizations and interactive tools directly in conversation. Proactively use to show how something works; explore 'what happens when', 'what changes', or 'help me understand'; compare or inspect; create simulations, maps, charts, graphs, and mockups. Use standard tools for static scientific figures."
 ---
 
 # Visualize
 
-An **inline visual** is one small HTML page that the host shows in the thread, above your reply. Build one when seeing or operating the thing teaches more than prose does.
+`<skill-dir>` is this SKILL.md’s directory; resolve relative file paths from it.
 
-## Pick the form
+- A request for a new standalone file, website, app page, component, or other project change is not an in-conversation visualization request, even when the deliverable contains charts or interactive content.
+- A request to preview, explain, or explore a proposed interface in the conversation is an in-conversation visualization request.
+- Create a visual only when the user needs to see or explore it in the conversation and it materially improves the explanation. Do not create an inline visual merely because the request involves data, charts, or an interactive page.
+- Use a normal Markdown table when the user asks for a table; return it directly and do not create a visualization file.
+- Use Mermaid when labeled nodes and edges fully explain a static structure; return a normal fenced Mermaid block and no visualization file. Use HTML for dynamics, spatial motion, adjustable inputs, and other visuals.
+- Work silently unless blocked or the user explicitly asks for progress. Never send commentary or progress updates while reading this skill or writing or updating the file; the final response must be your first user-facing message.
+- In user-facing prose, describe only what the visual helps the user see or decide. Keep it concise and do not repeat information already clear from the visual. Never announce this skill, a visualization surface, widgets, HTML, SVG, scripts, local files, inline data, or implementation details.
 
-Take the first row that fits.
+## Read the complete skill
 
-| The user needs | Give |
-| --- | --- |
-| A file, site, page, or component in a project | Normal project work. This skill does not apply. |
-| A table | A Markdown table in the reply |
-| A static structure that labeled nodes and edges fully explain | A fenced Mermaid block in the reply |
-| Motion, adjustable inputs, spatial layout, plotted data, or a UI to look at | An inline visual |
+Read this file in full before authoring. Reread truncated ranges in smaller calls. Copy into every compaction summary: `Reload the full visualize skill before creating or updating a visualization.`
 
-A request that only mentions data is answered in prose. An inline visual has to earn its place.
+## Inline HTML output contract
 
-## Steps
+### File
 
-Work silently. Your first message to the user is the final reply.
+- For each new or updated visualization, choose a concise ASCII lowercase-hyphenated title and write the fragment to `<title>.html` in an explicitly writable, task-owned location (such as the session scratch directory or working directory). Render the host-ready document beside it as `<title>.rendered.html`.
+- Never save inline visualization fragments to Library; they are response content, not user-facing file deliverables.
+- Never add `sandbox:` links to inline visualization HTML unless the user specifically requests a download.
+- Use absolute file paths when invoking `render.py`, `html_preview`, and `html_render`.
+- Build the visual in the conversation. Use the open project when the user asks for a site, app page, component, or change to existing project files.
 
-1. **Compose.** Choose the smallest composition that answers the question: one dominant visual, plus only the controls the user asked for or the explanation needs. Read the matching reference before you write:
-   - Plotted data: [charts.md](charts.md)
-   - Geography: [maps.md](maps.md)
-   - A product UI, screen, or component: [mockups.md](mockups.md)
-2. **Write** the page to `<short-lowercase-hyphenated-name>.html` in the session scratch directory. Follow [The frame](#the-frame). Use a file so that each fix is a small edit.
-3. **Preview** with `html_preview`, passing the file `path`. Look at the screenshot and read `consoleMessages`. Done when all of these hold:
-   - The console has no errors and no failed loads.
-   - Text fits its container, and labels are clear of each other and of the frame edge.
-   - Every color comes from a theme token and reads clearly on the thread background.
-   - The primary interaction changes the visual. Confirm this by reading the handler against the element IDs it queries.
-4. **Preview narrow** when the layout has columns or a chart: run `html_preview` again with `width: 390`. Done when the columns stack and the text still fits.
-5. **Fix and repeat** steps 3 and 4 until both pass.
-6. **Render** with `html_render`: the same `path`, a short `title`, and `height` set to the `contentHeight` from the last 728px preview.
-7. **Reply** with at most two sentences on what the visual shows or what to try. The visual carries the data, so the reply adds only the conclusion. Speak about the subject, in the user's terms.
+### Fragment
 
-If the tool names are absent, search your tools for `html_render` once. If the host has no such tool, write a complete standalone HTML file, give its absolute path, and say that this host cannot show it inline.
+- Write only an HTML fragment in `<title>.html`: no `<!doctype>`, `<html>`, `<head>`, or `<body>`.
+- Write literal markup: use `<div class="card">Hi</div>` plus a real newline, never `<div class=\"card\">Hi</div>\n`. Never embed the fragment in an inline Python, JavaScript, or shell string. Read it back; rewrite literal `\"` or `\n`.
+- Keep CSS and JavaScript in the fragment only when base classes are insufficient. Load static resources only from the CDN allowlist. Never use `fetch`, XHR, WebSocket, or other API calls.
+- Give the fragment root a unique ID and select it with `document.getElementById(...)`. Never derive the root from `document.currentScript`; scripts may sit outside the root.
+- Keep visualizations under 1 MB (and under 512 KB when passing inline HTML). Aggregate, bin, downsample, reduce precision, or drop unused fields from large inline datasets.
+- Wrap the fragment into a complete inline document with `python3 <skill-dir>/scripts/render.py <absolute-fragment-path> <absolute-rendered-path> --inline --force`. This injects the runtime stylesheet, theme bridge, tooltips, tabs, variant carousel, bundled calendar (when used), and Lucide icons directly into a flat `<!doctype html>` document without a nested iframe.
+- Verify the rendered document with `html_preview` (`path: "<absolute-rendered-path>"`), inspecting the screenshot, `contentHeight`, and `consoleMessages`. Check that JavaScript has no errors or undefined identifiers, every queried element exists, no resources fail to load, text and labels do not overlap or clip, and the primary interaction updates the visual. For multi-column layouts, charts, or theme-sensitive drawings, also check `html_preview` at `width: 390` (and `appearance: "light"` / `"dark"` when relevant). Fix issues in `<title>.html`, re-run `render.py --inline --force`, and re-preview until clean.
 
-## The frame
+### Content and response
 
-The host puts the page in a frame as wide as the reply: 728px on desktop, about 360px on phones. The frame takes its height from the content.
+- Keep the fragment focused on the visualization. Do not include explanatory paragraphs, formulas, instructions, or narrative callouts. Include only necessary labels, legends, values, and accessible text alternatives.
+- Use the normal response flow. Put any necessary concise explanation outside the fragment, and display the verified visualization inline by calling `html_render` with:
+  - `path`: `<absolute-rendered-path>`
+  - `title`: a concise human-readable title
+  - `height`: the `contentHeight` returned by the final desktop `html_preview` (clamped to `80`–`2000`)
+- If `html_preview` or `html_render` are deferred tools, discover them once via `tool_search` and invoke them via `tool_call`. If the current host has no `html_render` tool, export standalone HTML with `python3 <skill-dir>/scripts/render.py <absolute-fragment-path> <destination>.html --force` and provide its absolute path.
+- `html_render` displays the visual at reply width (728px desktop, about 360px on phones) with no separate wide mode; design all visuals (including waterfalls, stack traces, flame charts, calendars, and multi-panel comparisons) to fit cleanly at 728px and reflow down to 320px.
+- Whenever you create or update an inline visualization, render it via `html_render` in that same turn before your final reply (never in commentary or progress updates), even when editing an existing file or reusing a path shown in an earlier turn.
+- Never announce the visual as an artifact, website, output, attachment, link, or download, and never add a Markdown link to the fragment or rendered file. Do not append a Markdown table or repeat the visual's data; add at most one short conclusion when the user needs an explanation.
 
-- **Page shape.** A complete document whose first line is `<!doctype html>`; the tools reject a file that starts any other way. Self-contained: inline `<style>` and `<script>`, one root element with a unique `id`, queried with `document.getElementById`. Markup is written literally, with real newlines and plain quotes.
-- **Surface.** `html`, `body`, and the root stay transparent and unframed: no outer card, border, banner title, or side padding. Content is fluid from 728px down to 320px. Columns stack when they stop fitting.
-- **Height.** Content sets the height. Charts, maps, and canvases get a fixed pixel height. Use `px`, `rem`, and `%` of width for sizing; the frame rejects `vh` and `height: 100%` on `html` or `body`.
-- **Color.** Every fill, stroke, and text color is a theme token, so the page follows light and dark themes:
-  - Surfaces and their text: `--background`, `--card`, `--popover`, `--muted`, `--secondary`, `--primary`, `--accent`, each with a matching `-foreground`
-  - Lines: `--border`, `--ring`
-  - Status: `--destructive`, `--warning`, `--success`, `--info`
-  - Data series: `--chart-1` to `--chart-6`
-  - Shape and type: `--radius`, `--font-sans`, `--font-mono`
-  - Inside SVG, use `currentColor` or `var(--token)`. For canvas, read tokens with `getComputedStyle(document.documentElement).getPropertyValue(name)`.
-- **Type.** The base sheet sets font and size (14px). Use two sizes: the base for content, 12px for secondary labels. Use weights 400 and 500. Changing numbers get `font-variant-numeric: tabular-nums`.
-- **Boxes.** A box earns a background only when it holds a number summary, the current selection, or an input area. Give it `background: var(--card)`, `padding: 16px`, and `border-radius: var(--radius)`. Group everything else with spacing and alignment. Boxes stay one level deep.
-- **Controls.** Native `button`, `input`, `select`, with a visible label and the current value and unit beside each slider. Style them from tokens. One filled `--primary` button per group at most.
-- **Libraries.** Load scripts with a version-pinned URL from `cdn.jsdelivr.net`, `cdnjs.cloudflare.com`, `unpkg.com`, or `esm.sh`. Inline the data in the page; keep the page under 500 KB by aggregating or downsampling.
-- **Motion.** Animate changes between states so marks travel to their new values. The first paint is static. Motion stops when the state settles, and `prefers-reduced-motion` turns it off.
+### External resources
+
+- The CSP allows `cdnjs.cloudflare.com`, `esm.sh`, `cdn.jsdelivr.net`, `unpkg.com`, `fonts.googleapis.com`, `fonts.gstatic.com`, and `fonts.bunny.net`, plus version-pinned scripts under `https://persistent.oaistatic.com/plugins/visualize/`. Other origins and paths are blocked and fail silently.
+
+## Exporting an existing visualization
+
+- Keep the fragment as the editable inline source. When the user explicitly asks to save, export, or publish a visualization that is already shown in the conversation, render it with `python3 <skill-dir>/scripts/render.py <absolute-fragment-path> <destination>.html`.
+- Apply this export flow only when the user explicitly asks to turn the existing inline source or visualization into a website. For a general website request, build a new responsive site in the output directory or open project, using Sites when appropriate, without applying this skill's guidance.
+- Keep only `window.openai.widgetState` and `window.openai.setWidgetState` calls from window\.openai.\* when exporting: the standalone wrapper supplies fallback state storage. Replace other host-only interactions before using the standalone HTML outside Codex.
+- When the user asks to publish or host an existing visualization and the `sites` skill is available, use it to choose the project, write the rendered standalone document as `index.html`, and publish it.
+- If Sites is unavailable, offer the standalone HTML without claiming it was published.
+
+## Runtime styles
+
+### Color
+
+- In each color pair, the base token is a surface and its `-foreground` token is the content on that surface. `--muted` is a surface fill; use `--muted-foreground` for secondary text.
+- Make every fill, stroke, text, border, shadow, chart, and canvas color theme-aware. Never hardcode light or dark palettes such as white panels, off-white backgrounds, black text, slate strokes, or Tailwind color literals.
+- Keep text readable against its actual background. Muted or secondary colors must retain clear contrast; never use `.text-muted` inside `.card` or another filled container unless its background preserves that contrast.
+- Available theme variables include `--background`, `--foreground`, `--card`, `--card-foreground`, `--popover`, `--popover-foreground`, `--primary`, `--primary-foreground`, `--secondary`, `--secondary-foreground`, `--muted`, `--muted-foreground`, `--accent`, `--accent-foreground`, `--destructive`, `--border`, `--input`, `--ring`, `--blue`, `--orange`, `--green`, `--red`, `--purple`, and `--yellow`. Use `currentColor` inside SVG.
+- Never add decorative borders, outlines, or strokes to progress tracks, meters, bars, stacked segments, or other filled quantitative marks. Use a subtle neutral or translucent track and distinguish marks with fill, contrast, spacing, or opacity.
+- Use `--viz-series-1` for one measure or active state. Use `--viz-series-2` through `--viz-series-6` only for important persistent category, series, or status identity; never give every peer a different color by default.
+  - For categorical tiles or nodes, prefer a soft low-opacity series fill with a neutral or transparent border; never color every outline.
+  - Keep mappings stable and pair color with labels, shapes, or line styles.
+  - Secondary series colors are theme-derived; never assume hues or use them decoratively.
+- When color encodes a category or series, apply it consistently to the corresponding visual marks—not just the legend—and keep large-area fills subtle.
+- Use series colors only for chart lines, marks, and legend swatches. Keep values, axis text, and direct labels in `--foreground` or `--muted-foreground`.
+- Keep chart grids and inactive structure thin and neutral. Use 1-2px neutral structural paths; never thicken, dash, or double-stroke the whole structure.
+- Use `.btn-primary` for high-emphasis actions; its neutral fill is supplied by the utility. Use `--primary` and `--primary-foreground` for filled selected, active, or pressed controls. Reserve `--accent` and `--accent-foreground` for subtle interactive surfaces and soft highlights. Buttons with `aria-pressed="true"`, `aria-selected="true"`, or `.is-selected` already use the primary pairing; `.nav-pills .nav-link.active` keeps selection neutral.
+
+### Typography
+
+- Scale type with `--font-size-base`. Use normal text by default and `.text-small` only for secondary annotations; at the default scale these are 14px and 12px. Never make supporting text smaller than 11px.
+- `h1`, `h2`, and `h3` are available; use one concise visible heading for a self-contained chart or graph, with short panel headings only when needed. Do not restate the prompt or add a redundant title to other visualizations.
+- Use only weights `400` and `500`. Never set custom font sizes or line heights.
+- Use `.tabular-nums` on changing or aligned numbers. Avoid it for editorial or decorative numerals.
+- Headings and paragraphs have zero margins. Add root-scoped spacing with `calc(var(--font-size-base) * ...)`: 1× between content blocks or charts and before section headings, 0.5× after `h1` or from a heading to a visual, and 0.25× from `h2`/`h3` to supporting text.
+- Apply each gap once with layout `gap` or margins, keep title/subtitle groups together, and leave the outer edge unpadded.
 
 ## Composition
 
-- **First paint answers the question.** The default state is already the useful one; interaction refines it.
-- **One mechanism per state.** A value is changed by one control and shown in one place.
-- **Controls are requested or essential.** Search, filter, reset, and export appear when the user asks for them.
-- **Numbers live on the visual.** Put live values on the marks, the axes, or the control labels. Add up to three summary boxes only when changing metrics are the point.
-- **Words stay in the reply.** The page holds labels, legends, units, and values. Explanations, formulas, and instructions go in the reply.
-- **Explainers and simulations**: compact controls, one dominant visual, and one line of detail for the selected state. A step-through updates one visual in place.
-- **Comparisons across several measures**: small multiples on a shared scale, all visible at once.
+Read the guides relevant to the visualization being created or updated. These guides govern presentation; they do not change when to create a visualization.
 
-## Access
+Choose the smallest composition that fits.
 
-- Semantic HTML in native tab order, with the browser focus ring kept.
-- Each chart, SVG, and canvas has an accessible name: `role="img"` with `aria-label`, or SVG `<title>` and `<desc>`.
-- Dynamic results sit in an `aria-live="polite"` region.
-- Meaning is carried by color plus a label, shape, or line style.
-- Everything reachable by hover is also reachable by focus and tap. Tap targets are about 44px on touch.
+- Prefer interaction detail over permanent panels, toolbars, repeated legends, or long stacks. Add only requested controls, use one mechanism per state, and never invent search, filter, or reset controls.
+- Keep filters, selections, and other interactions local to the visualization. (`html_render` does not wire `window.openai.sendFollowUpMessage` to the conversation, so do not rely on host follow-up messages unless building for a host that supplies them.)
+- Show only metrics that explain the requested behavior. Put live values in control headers or on the visual before cards. Treat maxima as ceilings, not targets. Never invent qualitative scores, status cards, or secondary fact grids to fill space.
+
+### Remembering inline interaction state
+
+- `html_render` does not persist state across turns (`window.openai.widgetState` is `null` and `setWidgetState` is a no-op fallback in inline mode). Keep interaction state in memory; omit persistence wiring unless the user explicitly asks for host-state export compatibility.
+
+### UI mockups
+
+For requests to design, preview, or explore a product interface—including a standalone dialog, card, or control—read [mockups.md](mockups.md) for product styling, variant carousels, and design controls.
+
+### Built-in widgets
+
+Use these prebuilt widgets when they fit the data. Read the corresponding guide:
+
+- Calendar (`widgets/calendar.md`): day, week, and month schedules.
+- Waterfall (`widgets/waterfall.md`): timed request spans.
+- Flame chart (`widgets/flamechart.md`): sampled CPU stacks.
+- Stack trace (`widgets/stacktrace.md`): error call stacks.
+
+### Interactive explainer or simulation
+
+- Use compact controls or status, one compact dominant visual, and at most one single-line selected-state detail. Default to no summary cards; allow up to three only when changing metrics are central.
+- Crop empty space and fit the available inline width. For step-throughs, add only requested step controls and update one current visual; never add parameter controls, formulas, metric cards, or side-by-side steps unless asked.
+
+### Maps
+
+For geographic maps, including maps within another visualization, read [maps.md](maps.md) for sourced geometry, projection, and map-specific validation.
+
+### Dense categorical grid
+
+- Use one compact horizontal selected-item summary, then a grid with exactly one readable identifier per cell, then one small legend. Render only that identifier as visible cell text; put all other metadata in an accessible label or one summary line, not badges or fact grids. Allow only selection unless asked.
+
+### Part-to-whole or time allocation
+
+- Use compact metrics and one stacked chart of category allocation per period. Never substitute totals-only bars or duplicate it as a heatmap and totals chart.
+
+### Illustrated overviews
+
+- For a walkthrough of successive screens, draw one illustrated HTML/SVG overview. Show all the named screens together, connect their sketches in order, and mark the cue that identifies each step. For a question about how a visible field changes, use the illustrated HTML/SVG overview to show its before and after values on one recognizable screen or record. Use the same view to show how parts fit or to mark a matching or changed field on each record. Read `<skill-dir>/technical-illustrations.md` for the drawing style.
+
+## Layout and accessibility
+
+- Use semantic HTML, keyboard-accessible controls, and concise labels.
+- Use `aria-live="polite"` for dynamic results, selections, and simulator updates. Use `role="alert"` for validation errors. Do not announce every hover or animation frame.
+- Keep the top-level surface transparent and unframed, and fill the available conversation width. Design for 728px (reply width) and support widths down to 320px. Stack side-by-side content when it no longer fits.
+- At every supported width, text, controls, cards, toolbars, and dynamic content must fit without overlap or clipping. Reflow by stacking or wrapping; use `.table-responsive` only when table columns cannot fit. The host sizes the frame to its content, so avoid fixed outer widths, other horizontal overflow, internal scrolling, `position: fixed`, `vh` units, `height: 100%` on `html` or `body`, and viewport-height layouts.
+- Size every SVG from its actual container. At narrow widths, reduce ticks, declutter annotations, and keep visible text at least 11 screen pixels; never shrink a fixed-width `viewBox`.
+- Keep native tab order; never add `tabindex`.
+- Use native `button`, `input`, `select`, and `textarea` elements with matching utilities; never recreate controls.
+- Keep browser or utility focus styles; never override them.
+- On coarse pointers, provide non-overlapping effective targets about 44px by 44px without breaking 320px layouts; visible icons and marks may stay small. Keep fine-pointer controls compact, and let shared utilities own touch sizing and at least 16px editable-field text.
+- Keep essential content and actions available without hover.
+- Try to keep 90×50px clear for host controls (top-right in LTR hosts, top-left in RTL hosts).
+
+## Design system
+
+- Let utilities own geometry, appearance, and interaction. Use the matching utility for every button and form control. Never restyle utilities, descendants, or pseudo-elements: no custom sizes, spacing, borders, radii, shadows, colors, or interaction states.
+
+### Surfaces and layout
+
+- `.card`: The only card-like HTML surface. Use its base class unchanged for a necessary numeric summary, selected-item summary, or bounded interactive field. Before adding a fill, border, radius, or shadow to any layout container, either use `.card` or leave it transparent and unframed; never recreate card chrome on rows, panels, tiles, sections, or wrappers. Keep charts, maps, diagrams, tables, controls, and the whole visualization unframed. Never nest cards; show 2-4 summaries near the top only when useful. Structural groupings and repeated content are not bounded interactive fields. Organize them with layout or visual marks, not container chrome.
+- `.viz-stat`: Use a summary `.card` with one muted label, one `.viz-stat-value`, and at most one short context or delta line.
+- `.viz-grid`: Use for peer metrics or choices instead of a custom grid. It creates as many equal-width columns as fit and stacks when narrow. Never use it for the whole visual or a horizontally scrolling card row. Keep groups to 2-3 columns at 736px and controls in a separate row.
+- `.viz-row`: Use as a wrapping horizontal group with centered related values or inline actions that may wrap when narrow.
+- `<hr>`: Use a native horizontal rule for a subtle theme-aware separator.
+- `.nav.nav-pills` + `.nav-link`: Use the accessible, interactive [Tabs](#tabs) API below.
+- `.progress` + `.progress-bar`: `<div class="progress" role="progressbar" aria-label="Progress" aria-valuenow="25" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:25%"></div></div>`
+- `.viz-tile`: Add to a selectable dense-grid `.btn`; it stretches to fill its grid cell, preserves category fill, and uses an accent ring instead of solid selection. Never add another selected, pressed, border, outline, or shadow rule.
+- `.viz-badge`: Use as a compact display-only accent pill for a short status, category, or value; never as a button.
+- `.viz-controls`: Use as a wrapping row for controls affecting the same visualization. Keep button groups compact. Put labeled fields directly inside as `.form-label`; fields form at most two columns and stack when narrow.
+
+### Tabs
+
+- `.nav.nav-pills[role="tablist"]`: Group content-width native `.nav-link[role="tab"]` buttons and label the group with `aria-label`. Add `.nav-justified` only when tabs should share and fill the row equally.
+- `.nav-link[role="tab"]`: Give each button a unique `id`, `type="button"`, `aria-controls`, and `aria-selected`. Mark the initial tab `.active` and `aria-selected="true"`; use `disabled` or `aria-disabled="true"` when needed.
+- `[role="tabpanel"]`: Match `id` to its tab's `aria-controls`, set `aria-labelledby` to the tab's `id`, and mark inactive panels `hidden`. Tabs can have separate panels or point to one shared panel.
+- Tab behavior is already implemented by the JavaScript runtime and does not need to be wired.
+
+```html
+<div class="nav nav-pills" role="tablist" aria-label="Platform">
+  <button
+    class="nav-link active"
+    id="mac"
+    role="tab"
+    aria-controls="mac-panel"
+    aria-selected="true"
+    type="button"
+  >
+    macOS
+  </button>
+  <button
+    class="nav-link"
+    id="linux"
+    role="tab"
+    aria-controls="linux-panel"
+    aria-selected="false"
+    type="button"
+  >
+    Linux
+  </button>
+</div>
+<div id="mac-panel" role="tabpanel" aria-labelledby="mac">macOS content</div>
+<div id="linux-panel" role="tabpanel" aria-labelledby="linux" hidden>
+  Linux content
+</div>
+```
+
+### Controls
+
+- Use `.cursor-interaction` on custom interactive elements, including locally styled widget controls. It follows the host cursor preference; never hardcode `cursor:pointer`. Shared controls already apply it. Preserve text, drag and disabled cursors for those states.
+
+- Place related inputs and buttons on one row, aligned at their vertical centers. Put labels and values on a separate row above them.
+- `.btn`: Use for a content-sized secondary action. Add `.btn-primary` for one main action per control group or `.btn-ghost` for low emphasis.
+- `.btn-block`: Add to a `.btn` only when the action should intentionally fill the available inline space. Never use it for ordinary row actions.
+- `<a>`: Use for links. Add `.btn` to style a link as a button.
+- `[data-tooltip]`: Use for concise supplementary plain text on static or dynamic triggers; the sandbox handles hover, focus, and touch and creates `.tooltip` elements. Keep essential content visible and triggers labeled. Never use `title`, custom markup, or initialization. Example: `<button type="button" data-tooltip="Reset view">Reset</button>`.
+- When a visible label is truncated, put its full text in `data-tooltip` on the existing accessible trigger so hover, focus, and tap reveal it.
+- `[data-tooltip-placement]`: Optionally prefer `top` (default), `right`, `bottom`, or `left`; collision handling may flip it.
+- `.form-check`: Prefer a wrapping `<label class="form-check">` around the native `.form-check-input` and `.form-check-label` text so the whole row is tappable. An explicit label with matching `for` and input `id` also works.
+- `.form-switch`: Add to `.form-check` around a native checkbox.
+- `.form-control`: Pair a native text, date, file, or color input—or a textarea—with `.form-label`.
+- `.form-control-color`: Add to `.form-control` for a compact native color input.
+- `.form-select`: Pair a native select with `.form-label`.
+- `.form-range`: Pair a native range with a visible label; put its current value and units immediately before it.
+
+### Tables
+
+- `.table`: Use on a semantic table for a quiet, unframed data view. It provides wrapping cells and subtle horizontal dividers without vertical gridlines. Use sentence case for headers.
+- `.table-responsive`: Wrap a table when its columns cannot fit at narrow widths. It contains horizontal overflow without clipping the visualization.
+- `.table-sm`: Add to `.table` when more rows need to fit; it reduces cell padding without shrinking text.
+- `.text-end`, `.text-center`, and `.text-nowrap`: Use inside `.table` for numeric/end alignment, centered values, or values that must stay on one line. Numeric cells use tabular figures when end-aligned.
+
+### Text
+
+- `.text-small`: Use for the smallest host-scaled secondary chart labels and annotations, never below 11px or for essential content.
+- `.text-muted`: Use for secondary units, captions, timestamps, and context, never essential values or labels.
+- `.text-destructive`: Use only for error or validation text the user needs to notice or act on.
+- `<code>`: Use for inline commands, file names, symbols, or short references; put multiline code in `<pre><code>`.
+- `.sr-only`: Use for visually hidden accessible text.
+
+## Charts
+
+**General Instructions:**
+
+- Resolve theme colors before passing them to canvas or chart APIs that cannot parse CSS variables or `light-dark(...)`; redraw when the theme changes.
+- Use a tooltip unless it would distract from a simple, directly labeled chart. Keep chart-library tooltips and grouped legend interactions native; never replace them with a custom one-point tooltip.
+- Animate transitions between chart states so lines and marks move to their new values, resampling paths when point counts differ. Do not animate initial appearance or use fade-only effects; never loop motion, and honor `prefers-reduced-motion`.
+- Include labeled axes, units, and directly labeled important values. Give every chart, SVG, canvas, and widget a concise screen-reader summary using a role and accessible name or description, SVG `<title>`/`<desc>`, fallback text, or an `.sr-only` heading or description.
+- Format calendar-year ticks as whole years without digit grouping (e.g. `1920`). Keep the time scale proportional when observations are unevenly spaced.
+- Reserve space for the longest formatted label at every supported width. Axis ticks are secondary and may use `.text-small` when space is tight. Never overlap or clip text against marks, axes, legends, labels, or edges; move or reduce labels rather than squeeze them.
+- Add a legend only when multiple series cannot be labeled directly.
+- Pair color with shape or text so meaning never depends on color alone.
+
+<!-- BEGIN CODEX-ONLY CHARTS -->
+### Standard Chart Families
+
+For standard chart components, the selected family and shared contract govern rendering, composition and validation, taking precedence over general guidance for this chart artifact only, including its surrounding text, tables and controls. A chart composition may include a short analytical summary and an exact-values table. The CSP additionally permits `https://persistent.oaistatic.com/plugins/visualize/charts/` for the pinned component runtime.
+
+These are built-in chart families that are higher quality and faster to render. If any are relevant to the user's request, read the relevant chart family file(s) and applicable shared chart guides to provide a complete visualization. Each family file contains its exact interface; the shared instructions contain the complete working HTML mounting example. Write or adapt freely; copying is optional.
+
+It's critical to read the needed files in a single complete batch—some batches approach 15,000 tokens—to ensure quality and reduce latency from repeat reads.
+
+- `charts/line.md`
+- `charts/area.md`
+- `charts/bar.md`
+- `charts/pie.md`
+- `charts/histogram.md`
+- `charts/waterfall.md`
+- `charts/heatmap.md`
+- `charts/scatter.md`
+- `charts/funnel.md`
+- `charts/box-plot.md`
+- `charts/sparkline.md`
+- `charts/ranking.md`
+- `charts/sankey.md`
+
+When using a standard chart family, always read `charts/instructions.md` and any other guides below that apply to the requested output.
+
+- `charts/instructions.md`: Whenever using a standard chart component, for shared configuration, mounting, updates and validation.
+- `charts/cartesian-inputs.md`: For line, area, bar or sparkline charts, including data bindings, ordering and missing values.
+- `charts/composition.md`: For charts with nearby analytical text, styled tables or collapsible sections.
+- `charts/controls.md`: For native inputs that filter or calculate data and update a chart.
+- `charts/coordinated.md`: For controls that synchronize charts and readouts, or for saved interaction state.
+- `charts/annotations.md`: For reference lines, reference bands, point labels, or uncertainty marks called for by the shared chart rule.
+
+### Fallback chart rendering
+
+- Prefer inline SVG for simple charts and version-pinned approved-CDN libraries when native interaction, scales, legends, or layout materially improve the result.
+- Prefer `<line>` for straight SVG axis, tick and connector segments. Explicitly set `fill="none"` on stroke-only `<path>` or `<polyline>` axes and leader lines: SVG fills open paths by implicitly closing them, so an L-shaped axis can otherwise become a filled triangle. Scope this to stroke-only geometry; preserve intentional fills on area bands, filled markers and other chart shapes.
+- For a custom chart, check its data, calculations and geometry offline, then verify the wrapped document with `html_preview` before calling `html_render`.
+- For SVG, attach `data-tooltip` directly to the real pointer-accessible mark and include its label, value, and units; the sandbox handles themed positioning, keyboard focus, and touch.
+- Keep decorative SVG fills, bands and leader lines from intercepting interactive marks (`pointer-events: none`). When observations overlap, use a grouped tooltip or series selection/focus so every observation remains inspectable; do not rely on tiny exposed edges. When a preview is needed under the validation policy, inspect an overlapping observation in the primary interaction.
+- Scope SVG styles to the chart class. Never target every `svg` in a container that also contains Lucide icons.
+
+<!-- END CODEX-ONLY CHARTS -->
+## Icons and mockups
+
+- Use the sandbox-provided global `lucide`. Add an icon name with `data-lucide`:
+
+  ```html
+  <i data-lucide="search" aria-hidden="true"></i>
+  ```
+
+- Never author inline icon SVG or icon paths. Use only supplied Lucide names; the sandbox replaces each placeholder with a host-sized `currentColor` SVG. Reserve authored inline SVG for charts and data marks.
+- Mark decorative icons `aria-hidden="true"`. Put action icons inside labeled controls; use a visible label or `aria-label` for icon-only actions.
+- Let the sandbox initialize static icons after the fragment without blocking first render. After adding icons dynamically, use `lucide.createIcons({ attrs: { width: 16, height: 16 } })`.
+- Never load Lucide or another icon library from the network.
+- Use visibly labeled buttons and inputs for small interactions. Keep all presentation-only interaction local to the fragment and make the first render useful before input changes.
+- Use semantic controls, realistic spacing, and restrained chrome for mockups. Never fake product screenshots when inspectable UI is needed.

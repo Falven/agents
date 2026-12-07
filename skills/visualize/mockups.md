@@ -1,32 +1,73 @@
 # UI mockups
 
-Reference for showing a product UI in an inline visual. A mockup pictures someone else's product, so it carries that product's look instead of the thread's.
+- For alternative designs of the same component or screen, read [Variant carousel](#variant-carousel), even when design controls are not requested. Use descriptive variant names without numeric or ordinal prefixes (for example, `Compact`, never `01 · Compact`); the carousel already displays the count.
+- Include a few thoughtfully chosen design alternatives whenever they would help the user explore a mockup, without waiting for the user to ask. Read [Design controls](#design-controls) and bind useful options with the host-provided `Tweak` helper. Keep ordinary mockup interactions local; do not add design controls to charts, explainers, or simulations unless requested. Do not render a second controls panel or open annotation mode automatically.
+- "In the widget" means the in-conversation visualization, not a widget inside the depicted product.
+- Use product and platform context already available in the conversation; don't search the project to render a mockup. Match the product's chrome, navigation, typography, colors, and content. If its design is unavailable, infer one from the platform and request.
+- NEVER use visualization CSS variables or utility classes inside a mockup (for example, `--card`, `--font-size-base`, `.card`, or `.btn`). Define root-scoped, product-specific colors, typography, surfaces, and controls instead. This rule overrides all general visualization guidance.
+- Keep only the surrounding conversation surface transparent. Give product windows, cards, menus, and popovers opaque backgrounds, and stack overlays above the product content.
+- Follow the host's active appearance with product-specific `light-dark(<light>, <dark>)` colors unless a fixed theme is requested.
+- **Contained mockup:** Frame a component, dialog, small feature, or mobile screen as a compact product surface. Add `.viz-dotted-background` to the surrounding preview area or carousel root for a quiet, theme-aware dot grid. This preview-only class is an exception to the mockup utility rule; keep it outside the product UI and leave full-page mockups, charts, and explainers plain.
+- **Full-page mockup:** Render a desktop window, application shell, or page at full width without an additional visualization card.
+- Put app-wide navigation and pickers in the app chrome, and local controls in their component. Omit single-option pickers. Show realistic states, not invented dashboards, filler cards, or oversized icons.
 
-## Product styling
+## Variant carousel
 
-- Inside the mockup, define the product's own colors, type, surfaces, and controls as CSS custom properties scoped to the mockup root. This replaces the theme-token rule from [SKILL.md](SKILL.md#the-frame) for everything inside the product surface.
-- Follow the host theme with `light-dark(<light>, <dark>)` values and `color-scheme: light dark` on the mockup root, unless the user asks for a fixed theme.
-- Take the product's chrome, navigation, type, and content from what the conversation already shows. When that is missing, infer a design from the platform and the request.
-- Product windows, cards, menus, and popovers get opaque backgrounds. The area around the product stays transparent.
-- Content is realistic: real-looking names, dates, and amounts, and states the product would really show.
-- Icons come from one library loaded by pinned URL, for example `https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js` with `<i data-lucide="search"></i>` and `lucide.createIcons()`.
+- Show one complete design at a time. Make the named designs meaningfully different in layout and interaction, beyond recoloring one design. Keep side-by-side layouts when the user explicitly asks for simultaneous comparison.
+- Use one `.viz-carousel` root with an `aria-label` and one direct child per design, each labeled with a unique, short `data-variant` name. Start with only the first design visible and mark the others `hidden`.
+- The runtime supplies previous/next buttons, a count, and a named picker at the bottom center. It switches designs without replacing their DOM, so local interactions and state survive. Do not generate carousel JavaScript, navigation markup, or CSS.
+- Keep the carousel outside product-scoped mockup styles. The carousel is an exception to the mockup utility rule; use product-specific styles inside each variant. The carousel reserves bottom space for its controls. Give every variant the same responsive stage height, sized for the tallest design, so navigation stays in place when switching. At narrow widths, increase the shared stage height or reflow the product content so nothing clips.
+- Use stable, descriptive names without numeric or ordinal prefixes (for example, `Compact`, never `01 · Compact`); the runtime already displays the count. Names should be easy to reference in feedback. Do not submit feedback on navigation or start animation or audio when a variant becomes visible.
+- For another language, set `data-previous-label` and `data-next-label` on the root. The count and names update automatically. Navigation stays local; it does not persist a selection or submit it to the model.
 
-## Framing
+```html
+<div class="viz-carousel" aria-label="Music player designs">
+  <section data-variant="Minimal" aria-label="Minimal music player">
+    <!-- Complete interactive player with product-specific styles -->
+  </section>
+  <section data-variant="Editorial" aria-label="Editorial music player" hidden>
+    <!-- A distinct design, with its own controls and state -->
+  </section>
+  <section data-variant="Studio" aria-label="Studio music player" hidden>
+    <!-- A third design -->
+  </section>
+</div>
+```
 
-- **Contained**: a component, dialog, small feature, or phone screen sits as a compact product surface, centered in the frame. A phone screen is about 360px wide.
-- **Full page**: a desktop window or app shell spans the full frame width, with app-wide navigation in the app chrome and local controls inside their component.
+## Design controls
 
-## Variants
+The app supplies a small `Tweak` object-binding helper when hosted in Codex; `html_render` does not supply a host `Tweak` panel (while `.viz-carousel` works natively through the bundled runtime). Always guard `if (globalThis.Tweak)` so the same HTML works cleanly in `html_render` and standalone renderers without design controls. Do not import Tweak.js or generate host API wiring, callback IDs, DOM event listeners, theme synchronization, or a controls launcher.
 
-When alternative designs would help the user choose, show up to three without being asked.
+Render the mock's initial state first. Guard the optional helper so the same HTML still works in hosts and standalone renderers without design controls:
 
-- Make the designs differ in layout and interaction, beyond color.
-- Show one at a time, switched by a row of tabs above the product surface: `role="tablist"` with `role="tab"` buttons, each panel `role="tabpanel"`, inactive panels `hidden`. The tabs sit outside the product styling and use theme tokens.
-- Name each design with one descriptive word, such as `Compact` or `Editorial`, so the user can refer to it.
-- Give every panel the same height, sized for the tallest design, so the tabs stay in place.
-- Keep each panel's DOM alive when switching, so its local state survives.
-- Show designs side by side only when the user asks for a simultaneous comparison.
+```js
+const state = { radius: 18, accent: "#7c3aed", playing: true };
+const player = document.getElementById("music-player");
 
-## Interaction
+function render() {
+  player.style.borderRadius = `${state.radius}px`;
+  player.style.setProperty("--player-accent", state.accent);
+  player.querySelector("button").textContent = state.playing ? "Pause" : "Play";
+}
+render();
 
-Make the main path of the mockup work locally: tabs switch, toggles flip, a form validates. Everything stays inside the page.
+if (globalThis.Tweak) {
+  const tweak = new Tweak({ container: player, onChange: render });
+  tweak.addSlider(state, "radius", { label: "Corner radius", min: 0, max: 40, unit: "px" });
+  tweak.addColorPicker(state, "accent", { label: "Accent", reference: "--player-accent" });
+  tweak.addToggle(state, "playing", { label: "Playing" });
+}
+```
+
+Give each component a descriptive `aria-label` for its group heading. Use a separate `Tweak` instance for each independently editable element; the host combines the groups in one panel. Keep the registered element alive and update its styles or descendants in `onChange` rather than replacing it.
+
+For a variant carousel, bind `Tweak` to the independently editable components inside each variant, with matching descriptive `aria-label` values. The host shows controls for the visible variant and keeps edits when switching designs. Controls bound outside variants stay visible; use them for shared settings and apply those changes to every affected design. Do not also add a Tweak select for the active variant.
+
+- `addSlider(object, property, { min, max, step = 1, unit?, label?, reference? })` binds a number. `unit` is display context in the label, not part of the numeric value.
+- `addColorPicker(object, property, { label?, reference? })` binds a hex color string.
+- `addToggle(object, property, { label?, reference? })` binds a boolean.
+- `addSelect(object, property, { options, label?, reference? })` binds a string. Options can be strings or `{ label, value }` objects.
+
+The helper updates the bound property before calling `onChange`, including reset and temporary original preview. Make `onChange` a deterministic local render function, not a network write or irreversible action. Initial values are the current mock state. Use at most 12 controls per component and 12 options per select. Optional `reference` hints identify a token or state property, for example `--player-accent` or `player.radius`; use no spaces or punctuation other than `_ - . / : @ $ #`.
+
+The host owns opening, closing, reset, and submitting changes. Missing annotation support is inert (`tweak.supported` is false). Page cleanup is automatic; call `tweak.dispose()` only if removing the component before navigation.
