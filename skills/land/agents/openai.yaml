@@ -1,0 +1,3 @@
+interface:
+  display_name: "Land"
+  short_description: "Land a finished branch on the default branch"
