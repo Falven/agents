@@ -4,11 +4,13 @@ description: "Implement the result of /to-spec and /to-tickets in code."
 disable-model-invocation: true
 ---
 
-You have been provided a spec. This spec should have tickets associated with it, describing how to implement the spec.
+You have been provided either a plan or a spec. If only a plan, consider whether it qualifies to be turned into a spec.
+
+A spec should have tickets associated with it, describing how to implement the spec.
 
 The issue tracker should have been provided to you. If not, tell the user to run `/init-artifacts`.
 
-The goal is the entire spec implemented with `/ponytail` on a single **integration branch**, with every ticket resolved the way the issue tracker closes work.
+The goal is the entire plan or spec implemented with `/ponytail` on a single **integration branch**, with every ticket resolved the way the issue tracker closes work.
 
 The tickets are not a list of steps. They are a **task graph** with blocking relationships between them. This means there is always a **frontier** of tickets which are ready to be grabbed.
 
