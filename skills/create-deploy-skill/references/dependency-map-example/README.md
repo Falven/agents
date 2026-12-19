@@ -29,7 +29,7 @@ The HTTP service that stores and searches notes. The Notes web app calls it for 
 The database behind `notes-api`. Notes never connects to it directly, but its migrations ship with `notes-api`, so a failed migration blocks a Notes release.
 
 - **Deploy first:** no.
-- **Deployed by:** the platform team's Terraform stack in the `infrastructure` repo. It has no deployment skill; `/create-deployment-skill` can generate one there.
+- **Deployed by:** the platform team's Terraform stack in the `infrastructure` repo. It has no deployment skill; `/create-deploy-skill` can generate one there.
 - **Health:** `psql "$NOTES_DATABASE_URL" -c 'select 1'` prints one row.
 - **Environments:**
   - `staging`: instance `notes-staging-db`, credentials in the `notes-staging` secret store.

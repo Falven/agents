@@ -1,5 +1,5 @@
 interface:
-  display_name: "Create Deployment Skill"
+  display_name: "Create Deploy Skill"
   short_description: "Generate a per-app deployment skill"
 policy:
   allow_implicit_invocation: false

@@ -1,10 +1,10 @@
 ---
-name: create-deployment-skill
+name: create-deploy-skill
 description: "Generate or update a project-local deployment skill for one app: a deploy-vs-local decision matrix, per-environment runbooks, and a dependency map."
 disable-model-invocation: true
 ---
 
-# Create a deployment skill
+# Create a deploy skill
 
 Every deployable app needs a deterministic skill that eliminates guesswork: decide whether to deploy or run locally, check the target, release a known revision, confirm it is live, and roll back. Generate this as a project-local skill in `<skills dir>/deploy-<app>/` (`.claude/skills/` in Claude Code, `.agents/skills/` in pi and other Agent Skills harnesses).
 
@@ -71,7 +71,7 @@ Done when the router, every named environment file, and any user-approved local 
 
 Create `<skills dir>/deploy-<app>/dependencies/README.md` in the shape of [`references/dependency-map-example/README.md`](references/dependency-map-example/README.md): one entry per **dependency**, meaning another deployable the app needs at runtime (a service, database, queue, gateway, shared infrastructure stack). Find them from source: connection strings, service clients, infrastructure definitions, compose and chart files.
 
-Each entry answers: what the dependency is, why the app needs it, whether it must be deployed before the app, where it runs in each environment, how to check it is healthy, and how it is deployed. For that last answer, point at its own deployment skill (`deploy-<dependency>`, in this repo or another) and let that skill own the instructions. When it has none, say who or what provisions it, and that `/create-deployment-skill` can generate one.
+Each entry answers: what the dependency is, why the app needs it, whether it must be deployed before the app, where it runs in each environment, how to check it is healthy, and how it is deployed. For that last answer, point at its own deployment skill (`deploy-<dependency>`, in this repo or another) and let that skill own the instructions. When it has none, say who or what provisions it, and that `/create-deploy-skill` can generate one.
 
 Done when every runtime dependency the source reaches has an entry, and every entry names each environment this skill deploys to.
 
