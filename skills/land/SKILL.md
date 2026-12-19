@@ -11,10 +11,10 @@ Deliver as a local **fast-forward**. Deliver as a PR instead when the user asks 
 
 1. **Prepare.** Commit the branch's work, then rebase it onto the tip of the default branch, resolving conflicts so both behaviours survive. Done when the branch sits directly on that tip with a clean working tree. Stop and report when the tree holds changes you did not make, or a conflict forces you to drop one side's behaviour.
 
-2. **Prove.** Run the full test suite on the rebased branch; only a green branch lands. Then prove each user-facing feature the branch added or changed with the app's **verification skill**, as described below. Done when the suite is green and every such feature has evidence and a feature map entry.
+2. **Prove.** Run the tests that cover the functionality the branch changed, on the rebased branch; never the full suite. Only a branch whose affected tests are green lands. Then prove each user-facing feature the branch added or changed with the app's **verification skill**, as described below. Done when those tests are green and every such feature has evidence and a feature map entry.
 
 3. **Deliver.**
-   - **Fast-forward:** from the checkout that holds the default branch, run `git merge --ff-only <branch>`. A refusal because the default branch moved sends you back to step 1; rerun the tests every time, and redo the drives when the rebase had conflicts. A refusal because that checkout has uncommitted changes in the way is the user's work in progress: stop and report.
+   - **Fast-forward:** from the checkout that holds the default branch, run `git merge --ff-only <branch>`. A refusal because the default branch moved sends you back to step 1; rerun the affected tests every time, and redo the drives when the rebase had conflicts. A refusal because that checkout has uncommitted changes in the way is the user's work in progress: stop and report.
    - **PR:** push the branch. Open a PR, or update the branch's existing draft and mark it ready. Call the Skill tool with `pr` for the body and put the evidence in its Evidence section.
 
 4. **Clean up.** When the branch lives in its own worktree, first copy its evidence to the same relative path in the checkout that holds the default branch, then remove the worktree. On the fast-forward path, delete the branch with `git branch -d`: it refuses an unmerged branch, and that refusal means the landing did not happen. On the PR path the branch stays until the PR merges. Remove every temporary file and folder you created outside the repo. Done when `git worktree list` no longer shows the worktree and the evidence exists at the path you will report.
@@ -28,4 +28,4 @@ A **verification skill** is a project-local skill that launches the real app, dr
 - **Drive.** Drive every user-facing feature the branch added or changed, following that skill's own launch, drive, evidence and cleanup sections. A feature that fails its drive stops the landing: report it with the evidence.
 - **Map.** Then make the skill's **feature map** match what you drove: add an entry for each new feature, and correct the entry of each feature the branch changed or removed. Call the Skill tool with `writing-for-agents`, keep the map's existing shape, and write each entry from the drive that just worked, so an agent reading it cold can repeat that drive. Commit the map on the branch so it lands with the feature.
 
-A branch with no user-facing change, or an app with no verification skill, is proven by the test suite alone.
+A branch with no user-facing change, or an app with no verification skill, is proven by its affected tests alone.
