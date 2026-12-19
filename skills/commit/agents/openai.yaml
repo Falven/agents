@@ -1,5 +1,3 @@
 interface:
-  display_name: "Commit Skill"
-  short_description: 'Write conventional Commit messages compressed to intent only. Use for "write a commit", "commit message", or /commit.'
-policy:
-  allow_implicit_invocation: true
+  display_name: "Commit"
+  short_description: "Write Conventional Commits messages"

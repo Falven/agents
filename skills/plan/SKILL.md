@@ -3,6 +3,8 @@ name: plan
 description: Question the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any trigger phrases.
 ---
 
+# Plan
+
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
 When the plan involves a project's domain model, call the Skill tool with "domain-modeling" before the first round. Capture terms and decisions as they are resolved.

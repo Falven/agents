@@ -3,6 +3,8 @@ name: land
 description: "Land a finished branch on the default branch: rebase, prove it works, deliver as a local fast-forward or a PR, clean up. Use when work on a branch or worktree is done and has to reach the default branch."
 ---
 
+# Land
+
 **Land** the current branch: its commits reach the default branch, proven to work, with nothing temporary left behind.
 
 Deliver as a local **fast-forward**. Deliver as a PR instead when the user asks for one, the branch already has one, or the issue tracker closes work through PRs.

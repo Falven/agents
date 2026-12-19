@@ -4,7 +4,7 @@ description: "Configure this repo for the engineering skills: set up its issue t
 disable-model-invocation: true
 ---
 
-# Initialize Artifacts
+# Initialize artifacts
 
 Scaffold the per-repo configuration that the engineering skills assume:
 

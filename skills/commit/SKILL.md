@@ -1,7 +1,9 @@
 ---
 name: commit
-description: Write conventional Commit messages compressed to intent only. Use for "write a commit", "commit message", or /commit.
+description: Write Conventional Commits messages compressed to intent only. Use for "write a commit" or "commit message".
 ---
+
+# Commit
 
 Write commit messages terse and exact. Conventional Commits format. No fluff. Why over what.
 

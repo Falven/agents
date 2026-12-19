@@ -1,8 +1,10 @@
 ---
 name: implement
-description: "Implement the result of /to-spec and /to-tickets in code."
+description: Implement the result of /to-spec and /to-tickets in code.
 disable-model-invocation: true
 ---
+
+# Implement
 
 You have been provided either a plan or a spec. If only a plan, consider whether it qualifies to be turned into a spec.
 
