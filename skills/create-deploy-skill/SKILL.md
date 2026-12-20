@@ -6,74 +6,75 @@ disable-model-invocation: true
 
 # Create a deploy skill
 
-Every deployable app needs a deterministic skill that eliminates guesswork: decide whether to deploy or run locally, check the target, release a known revision, confirm it is live, and roll back. Generate this as a project-local skill in `<skills dir>/deploy-<app>/` (`.claude/skills/` in Claude Code, `.agents/skills/` in pi and other Agent Skills harnesses).
+Generate a deterministic project-local skill for one app in `<skills dir>/deploy-<app>/`. Use `.claude/skills/` in Claude Code and `.agents/skills/` in pi and other Agent Skills harnesses.
 
-Invoke `writing-for-agents` (and its `SKILL-MECHANICS.md`) before writing generated files; write for a cold agent mid-task. Keep each generated skill encapsulated around deployment concerns (deploy-vs-local target selection, preflight, release, live health confirmation, rollback, and runtime dependencies), with no references to or knowledge of separate verification skills.
+Invoke `writing-for-agents` and read its `SKILL-MECHANICS.md` before writing generated files. Write for a cold agent mid-task. Limit the generated skill to deploy-vs-local selection, preflight, releasing a known revision, live health confirmation, rollback and runtime dependencies, with no references to or knowledge of separate verification skills.
 
-The generated skill has three parts:
+## 1. Select environments
 
-- `SKILL.md`: a router holding the **deploy-vs-local decision matrix**, the environment list with links to each environment file, and a link to the dependency map.
-- `environments/<env>.md`: one self-contained runbook per **environment**. An agent deploying to one environment reads that file and no other.
-- `dependencies/README.md`: the **dependency map**.
+Read `<skills dir>/deploy-<app>/` first when it exists. Show configured environments alongside candidates from configuration, pipeline stages and infrastructure folders. Ask only “Which environments should this skill deploy to?”
 
-## 1. Ask which environments
+Proceed once the user names the targets. Add missing runbooks and update existing ones for those targets only. Preserve every unnamed environment file byte for byte. Running this skill again with the same answers produces the same files.
 
-Read `<skills dir>/deploy-<app>/` first when it exists. Ask the user one question: which environments should this skill deploy to? Show environments already configured alongside candidates the repo suggests (config files, pipeline stages, infrastructure folders) so the user can answer by naming them.
+## 2. Inspect the project
 
-Done when the user names the target environments. Each named environment is **added** when it has no file and **changed** when it has one; every unnamed environment keeps its file byte for byte. Running this skill again with the same answers produces the same files.
+Inspect code, scripts, pipelines and infrastructure. Ask only what you cannot observe. Establish the following for each named environment.
 
-## 2. Interview the repo, not the user
+- **Target** — applicable cloud account, cluster, namespace, region, host and URL, plus the invariant that uniquely identifies this environment.
+- **Access** — login command, role or context and source of each secret. Record locations only, never values.
+- **Release** — prefer the project's documented pipeline, package script, Makefile or release tool. Record build outputs, revision tags or pins, migrations and configuration changes.
+- **Blast radius** — restarts, dropped in-flight requests, session or cache resets. If the agent's runtime depends on the service being replaced, require a detached worker.
+- **Observe** — how to prove the release is live (running revision or image ID, health endpoint, logs, smoke request).
+- **Undo** — how to restore the previous revision and which effects persist, including destructive migrations, sent messages and external mutations.
+- **Gate** — identify actions requiring user approval. Default to requiring approval for every environment shared with or serving real users.
 
-Inspect the codebase, scripts, pipelines, and existing infrastructure directly; ask the user only what you cannot observe.
+Inspect these once per app.
 
-For each named environment, establish:
+- Paths shipped in each runtime layer (frontend, API, plugin, host shell, Dockerfile, infrastructure) and non-runtime paths (docs, skills, specs, tickets).
+- Local and hybrid options, including a local frontend proxied to a live API and isolated builds with throwaway configuration and empty or seeded state. Identify live credentials and rotating tokens (such as OAuth logins) unsafe to copy locally.
+- Missing or broken local proxies and credential-free container paths, such as a dev server targeting a remote host's loopback or a missing local container script. Propose a fix or addition to the user before treating every change as deploy-only.
+- Every deployable required at runtime.
 
-- **Target:** where it runs (cloud account, cluster, namespace, region, host, URL) and the invariant that marks it as this environment and not another.
-- **Access:** how an agent authenticates (login command, role or context, and where each secret is read from). Record locations only, never values.
-- **Release:** how a revision ships. Prefer the repo's own documented path (pipeline, package script, Makefile, release tool) over a hand-built command. Record what is built, how revisions are tagged or pinned, and which migrations or config changes ride along.
-- **Blast radius:** what a deploy disrupts (restarts, dropped in-flight requests, session/cache resets) and whether the agent's own runtime depends on the service being replaced (requiring a detached worker).
-- **Observe:** what proves the release is live (running revision or image ID, health endpoint, logs, smoke request).
-- **Undo:** how the previous revision is restored, and which steps have no undo (destructive migrations, sent messages, external state mutations).
-- **Gate:** what requires the user's go-ahead in this environment (default: every environment shared with or serving real users).
-
-Once for the app, establish:
-
-- **Runtime layers vs non-runtime files:** which paths ship in the deploy artifact (frontend, API/plugin, host shell, Dockerfile/infra) versus non-runtime files (docs, skills, specs, tickets).
-- **Local and hybrid execution paths:** what can run locally without deploying (such as a local frontend dev server proxied to a live environment, or a local isolated build/container with throwaway config and empty/seed state). Identify live credentials or rotating tokens (such as OAuth logins) that cannot safely be copied into a local instance.
-- **Local gaps:** if a local proxy or credential-free local container path is broken or missing (for example, a dev server pointed at a remote host's loopback, or no local container script), propose fixing or adding it to the user before treating every change as deploy-only.
-- **Dependencies:** which other deployables must be running for the app to work at runtime.
-
-Done when every item above is grounded in observed repo facts or explicit user answers, with no placeholders remaining.
+Proceed when repository evidence or explicit user answers support every item.
 
 ## 3. Generate the skill
 
-### Router: `<skills dir>/deploy-<app>/SKILL.md`
+### Router — `<skills dir>/deploy-<app>/SKILL.md`
 
-Write YAML frontmatter (`name: deploy-<app>` and a model-facing `description` that front-loads the app, its environments, and its distinct trigger branches; omit `disable-model-invocation`). Keep the body strictly to what every environment shares:
+Give `SKILL.md` the YAML field `name: deploy-<app>`. Front-load the app, environments and distinct triggers in the model-facing `description`. Omit `disable-model-invocation`. Include only these shared instructions.
 
-- **Deploy-vs-local decision matrix:** a compact, first-match-wins table giving intelligent defaults from context (changed files, whether a deploy was requested, and whether live environment data is needed) in the shape of [`references/decision-matrix-example.md`](references/decision-matrix-example.md). Tailor rows to the app's real layers and local paths: cover deploying when requested, a local dev server proxied to a live environment for locally runnable layers when no deploy was requested, a local isolated build/container (throwaway config, no live credentials) for backend/container changes that do not need live data, stopping to ask once when live data is needed and no deploy was requested (respecting explicit do-not-deploy instructions), using a live environment as-is when nothing changed, and skipping deploy and local startup for non-runtime-only changes. State the coverage rule: any non-deploy path reports surfaces it cannot exercise as **not covered**, never as confirmed. Supply the minimum context needed to make the choice mechanical.
-- **Environments:** one line per environment linking to `environments/<env>.md`, plus the routing rule (read only the target environment's file; default directly when only one environment exists, and ask when multiple exist and none is named).
-- **Dependencies:** a link to `dependencies/README.md`.
+- **Deploy-vs-local decision matrix** — adapt [`references/decision-matrix-example.md`](references/decision-matrix-example.md) to the app's actual layers and local paths. Use a compact, first-match-wins table keyed by changed files, deploy request and live-data needs. Give only the context needed to choose deterministically.
+- **Environments** — link each `environments/<env>.md` on its own line. Read only the target runbook. Default to the sole environment. Ask when multiple exist and none was named.
+- **Dependencies** — link `dependencies/README.md`.
 
-### Environment runbooks: `environments/<env>.md`
+Include these cases in the matrix.
 
-Repeat commands across environment files rather than sharing fragments so editing one environment cannot alter another. Include these sections, grounded in what the interview found:
+- Runtime change and explicit deploy request — deploy and confirm live. Skip local startup.
+- Only locally runnable layers supported by the proxy changed, no deploy requested — proxy the local dev server to the live environment.
+- Backend or container changes, no deploy requested, no live data needed — run an isolated local build or container with throwaway config and no live credentials.
+- Live data needed beyond local coverage, no deploy requested — stop and ask once whether to deploy or limit coverage. If deployment is explicitly forbidden, report live-only surfaces as blocked instead.
+- Unchanged live inspection — use the environment as-is.
+- Non-runtime changes only — skip deployment and local startup.
 
-- **Preflight:** one read-only check that answers "am I pointed at this environment, and is it safe to deploy?" Confirm account/cluster/host by name, valid credentials, the revision to ship, and health of every dependency in the map (ordered from network/host inward when helpful so failures pinpoint the exact broken layer). Run it first every time, and stop on any mismatch.
-- **Deploy:** exact commands in order from clean checkout to live revision, including migrations and config. State the completion signal for each step, the gate rule (a user request to deploy is the go-ahead; ask before deploying when none was requested), blast-radius costs to report, and detached execution when the agent's own runtime depends on the service.
-- **Confirm:** exact proof that the shipped revision is running and answers a real request.
-- **When it fails / Roll back:** failure triage (fix the first failing layer first), exact rollback commands that restore the previous revision, and steps that have no undo.
-- **Helpers:** any script the skill ships or relies on is executable, takes the environment as an explicit argument, and has its invocation shown here.
+For every non-deploy path, report surfaces it cannot exercise as **not covered**, never as confirmed. Include this rule in the router.
 
-Done when the router, every named environment file, and any user-approved local scripts/config exist with zero placeholders and remain self-contained around deployment concerns.
+### Runbooks — `environments/<env>.md`
+
+Make each runbook self-contained. Repeat commands across files so editing one environment cannot alter another. Include these sections.
+
+- **Preflight** — one read-only check that confirms the account, cluster or host by name, valid credentials, the revision to ship and the health of every mapped dependency. Check from network and host inward when useful. Run it first every time, and stop on any mismatch.
+- **Deploy** — exact commands in order from clean checkout to live revision, including migrations and config. State the completion signal for each step, the gate rule (a user request to deploy is the go-ahead; ask before deploying when none was requested), blast-radius costs to report, and detached execution when the agent's own runtime depends on the service.
+- **Confirm** — exact proof that the shipped revision is running and answers a real request.
+- **When it fails / Roll back** — fix the first failing layer first. Give exact commands to restore the previous revision and name irreversible steps.
+- **Helpers** — show each script's invocation. Every supplied or required script must be executable and take the environment as an explicit argument.
+
+Check that the router, each named runbook and any user-approved local scripts or configuration exist without placeholders.
 
 ## 4. Seed the dependency map
 
-Create `<skills dir>/deploy-<app>/dependencies/README.md` in the shape of [`references/dependency-map-example/README.md`](references/dependency-map-example/README.md): one entry per **dependency**, meaning another deployable the app needs at runtime (a service, database, queue, gateway, shared infrastructure stack). Find them from source: connection strings, service clients, infrastructure definitions, compose and chart files.
+Write `<skills dir>/deploy-<app>/dependencies/README.md` following [`references/dependency-map-example/README.md`](references/dependency-map-example/README.md). Trace connection strings, service clients, infrastructure definitions, Compose files and charts. Include every runtime service, database, queue, gateway and shared stack the source reaches.
 
-Each entry answers: what the dependency is, why the app needs it, whether it must be deployed before the app, where it runs in each environment, how to check it is healthy, and how it is deployed. For that last answer, point at its own deployment skill (`deploy-<dependency>`, in this repo or another) and let that skill own the instructions. When it has none, say who or what provisions it, and that `/create-deploy-skill` can generate one.
-
-Done when every runtime dependency the source reaches has an entry, and every entry names each environment this skill deploys to.
+Give each dependency one entry. Describe what it is, why the app needs it, whether it must deploy first, where it runs in every environment and how to check its health. Link its own `deploy-<dependency>` skill in this or another repository for deployment instructions. Keep those instructions out of the map. If no skill exists, name the provisioner and mention that `/create-deploy-skill` can generate one.
 
 ## 5. Prove the generated skill before handing it over
 
