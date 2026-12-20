@@ -1,0 +1,5 @@
+interface:
+  display_name: "Create Environment Skill"
+  short_description: "Generate a disposable environment skill"
+policy:
+  allow_implicit_invocation: false
