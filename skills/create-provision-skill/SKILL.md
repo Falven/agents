@@ -32,7 +32,7 @@ Use native project commands for provisioning, migrations and data preparation. R
 
 ## 3. Write `provision`
 
-Invoke `writing-for-agents` and read its `SKILL-MECHANICS.md`. Generate one standalone, automatically invoked skill per system. Default paths are `.claude/skills/provision/` (Claude Code) or `.agents/skills/provision/` (other harnesses) at repository root. Prefer one `SKILL.md` with YAML `name: provision` and a model-facing description covering selection, provisioning, reuse, recovery and cleanup.
+Invoke `writing-for-agents` and read its `SKILL-MECHANICS.md`. Generate one standalone, automatically invoked skill per system. Write it to `.agents/skills/provision/` at repository root. Symlink `.claude/skills/provision` to it with the relative target `../../.agents/skills/provision`, so every harness discovers the one copy. Move a copy found elsewhere into this layout with `git mv`. Confirm `SKILL.md` resolves through the symlink. Prefer one `SKILL.md` with YAML `name: provision` and a model-facing description covering selection, provisioning, reuse, recovery and cleanup.
 
 Infer minimum resources and dependencies from task, acceptance criteria and commands. Tailor this table per project. Apply the first match per operation.
 

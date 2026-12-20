@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Create a deploy skill
 
-Generate a deterministic project-local skill for one app in `<skills dir>/deploy-<app>/`. Use `.claude/skills/` in Claude Code and `.agents/skills/` in pi and other Agent Skills harnesses.
+Generate a deterministic project-local skill for one app in `<skills dir>/deploy-<app>/`. `<skills dir>` is `.agents/skills/` at the repository root, including in a monorepo. Symlink `.claude/skills/deploy-<app>` to it with the relative target `../../.agents/skills/deploy-<app>`, so every harness discovers the one copy. Move a copy found elsewhere into this layout with `git mv`.
 
 Invoke `writing-for-agents` and read its `SKILL-MECHANICS.md` before writing generated files. Write for a cold agent mid-task. Limit the generated skill to deploy-vs-local selection, preflight, releasing a known revision, live health confirmation, rollback and runtime dependencies, with no references to or knowledge of separate verification skills.
 
@@ -68,7 +68,7 @@ Make each runbook self-contained. Repeat commands across files so editing one en
 - **When it fails / Roll back** — fix the first failing layer first. Give exact commands to restore the previous revision and name irreversible steps.
 - **Helpers** — show each script's invocation. Every supplied or required script must be executable and take the environment as an explicit argument.
 
-Check that the router, each named runbook and any user-approved local scripts or configuration exist without placeholders.
+Check that the router, each named runbook and any user-approved local scripts or configuration exist without placeholders, and that `.claude/skills/deploy-<app>/SKILL.md` resolves through the symlink.
 
 ## 4. Seed the dependency map
 

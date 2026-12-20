@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Create a verify skill
 
-Every serious project needs a scripted way to drive the real app and prove behavior: launch it, exercise a feature the way a user would, and capture evidence. This skill generates that as a project-local skill tailored to the repo, in the project's agent-skills directory: `.claude/skills/verify-<app>/` in Claude Code, `.agents/skills/verify-<app>/` in pi and other Agent Skills harnesses. Below, `<skills dir>` means whichever this harness discovers. You write the generator's output for the next agent, not for a human: it will be read cold, mid-task, by an agent that has never seen the app.
+Every serious project needs a scripted way to drive the real app and prove behavior: launch it, exercise a feature the way a user would, and capture evidence. This skill generates that as a project-local skill tailored to the repo, scoped to the app it verifies. You write the generator's output for the next agent, not for a human: it will be read cold, mid-task, by an agent that has never seen the app.
 
 ## 1. Interview the repo, not the user
 
@@ -21,6 +21,15 @@ Answer these from the codebase and only ask the user what you cannot observe:
 If the checkout doesn't build or start as-is, fix that first (or report it precisely) before generating; a skill written against a broken base teaches wrong steps. When an irrelevant missing asset blocks startup (a static dir the API never serves, a sample config), the generated skill may create it, clearly marked as verification scaffolding, and remove it in cleanup.
 
 ## 2. Generate the skill
+
+Place the skill by where the app lives. Below, `<skills dir>` is the directory holding the real files. Every harness discovers that one copy through relative symlinks.
+
+| App location | `<skills dir>` | Symlinks to `<skills dir>/verify-<app>` |
+|---|---|---|
+| App directory inside a monorepo, such as `apps/<app>/` | `<app dir>/.claude/skills/` | Repository root `.agents/skills/verify-<app>` and `.claude/skills/verify-<app>`, each with the target `../../<app dir>/.claude/skills/verify-<app>` |
+| Repository root | `.agents/skills/` | `.claude/skills/verify-<app>` with the target `../../.agents/skills/verify-<app>` |
+
+Move a copy found elsewhere into this layout with `git mv`. Confirm `SKILL.md` resolves through every symlink.
 
 Write `<skills dir>/verify-<app>/SKILL.md` with YAML frontmatter (`name: verify-<app>` and a `description` that names the app, the surface, and when to reach for it — without frontmatter the skill never registers) and these sections, each grounded in what the interview actually found (no placeholders left):
 
