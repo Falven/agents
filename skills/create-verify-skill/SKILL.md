@@ -1,57 +1,51 @@
 ---
 name: create-verify-skill
-description: "Generate a project-local verification skill for one app: launch, doctor, drive, evidence and cleanup sections, and a feature map."
+description: Generate or reconcile a verification skill for one app.
 disable-model-invocation: true
 ---
 
 # Create a verify skill
 
-Every serious project needs a scripted way to drive the real app and prove behavior: launch it, exercise a feature the way a user would, and capture evidence. This skill generates that as a project-local skill tailored to the repo, scoped to the app it verifies. You write the generator's output for the next agent, not for a human: it will be read cold, mid-task, by an agent that has never seen the app.
+## 1. Discover the real workflow
 
-## 1. Interview the repo, not the user
+Read repo instructions, scripts, docs, config loaders and existing harnesses. Trace startup and user actions to required services, config, data and effects. Identify the primary surface, other entry points, safe targets and isolation limits. Ask only for unresolved decisions.
 
-Answer these from the codebase and only ask the user what you cannot observe:
+Check the documented build and launch before writing, applying the launch and cleanup rules below. Fix authorized blockers or report the failing step and stop. For an irrelevant missing asset only, label temporary scaffolding and include its removal in cleanup.
 
-- **Surface:** what does a user actually touch? A web UI, a CLI/TUI, a desktop app, an API, a mobile app, a library? A repo can have several; pick the primary one and note the rest.
-- **Run:** how does the app start locally? Prefer the repo's own documented dev command (package scripts, Makefile, README quickstart). Note ports, env vars, seed data, auth.
-- **Drive:** how can an agent interact with it programmatically? Existing harnesses first — Playwright/Cypress specs, expect scripts, PTY helpers, curl-able endpoints, a debug port. Only then pick a generic recipe: browser/CDP for web and Electron, a tmux/PTY harness for CLI/TUI, plain HTTP for services.
-- **Observe:** what evidence can be captured? Screenshots, terminal transcripts, response bodies, logs, exit codes, DB state.
-- **Isolate:** can two instances run side by side (ports, data dirs, profiles)? If not, say so in the generated skill: refusing to double-drive a shared instance beats corrupting the user's session.
+## 2. Reconcile one copy
 
-If the checkout doesn't build or start as-is, fix that first (or report it precisely) before generating; a skill written against a broken base teaches wrong steps. When an irrelevant missing asset blocks startup (a static dir the API never serves, a sample config), the generated skill may create it, clearly marked as verification scaffolding, and remove it in cleanup.
+Find existing copies and symlinks across the checkout. Update in place or move tracked files with `git mv`. Preserve custom instructions, helpers, map layout and scenarios. Resolve conflicts before replacing anything. Reuse correct relative symlinks.
 
-## 2. Generate the skill
-
-Place the skill by where the app lives. Below, `<skills dir>` is the directory holding the real files. Every harness discovers that one copy through relative symlinks.
-
-| App location | `<skills dir>` | Symlinks to `<skills dir>/verify-<app>` |
+| App | Real directory | Relative target from each root link |
 |---|---|---|
-| App directory inside a monorepo, such as `apps/<app>/` | `<app dir>/.claude/skills/` | Repository root `.agents/skills/verify-<app>` and `.claude/skills/verify-<app>`, each with the target `../../<app dir>/.claude/skills/verify-<app>` |
-| Repository root | `.agents/skills/` | `.claude/skills/verify-<app>` with the target `../../.agents/skills/verify-<app>` |
+| Repository root | `.agents/skills/verify-<app>` | From `.claude/skills/verify-<app>` use `../../.agents/skills/verify-<app>` |
+| Nested | `<app dir>/.claude/skills/verify-<app>` | From both `.agents/skills/verify-<app>` and `.claude/skills/verify-<app>` use `../../<app dir>/.claude/skills/verify-<app>` |
 
-Move a copy found elsewhere into this layout with `git mv`. Confirm `SKILL.md` resolves through every symlink.
+## 3. Write the common recipe
 
-Write `<skills dir>/verify-<app>/SKILL.md` with YAML frontmatter (`name: verify-<app>` and a `description` that names the app, the surface, and when to reach for it — without frontmatter the skill never registers) and these sections, each grounded in what the interview actually found (no placeholders left):
+Apply `writing-for-agents` and its `SKILL-MECHANICS.md` while generating. Write a standalone model-invoked `SKILL.md` with YAML `name: verify-<app>` and a short description naming the app, surface and verification trigger. Reference no other skills. Introduce no shared schema or coordinator.
 
-- **Scope** — Teach the verifier to select mapped scenarios and entry points affected by the change, including plausible regressions and any checks the user requests. Expand coverage when a finding suggests a related regression. Report unrelated issues separately. For a comprehensive audit, cover every applicable scenario and entry point in the requested scope.
-- **Launch** — Give the exact command and a readiness signal that proves the app is usable, including migrations and seed data on a cold start. Await a launcher that returns when ready. For a long-running process, wait for the signal with a timeout and surface startup failures. Never substitute a fixed sleep for readiness.
-- **Rechecks** — Explain when the run can reuse its own healthy instance and what changes require a rebuild or restart. Rerun the affected checks after a fix. For short-lived CLIs and TUIs, reuse the current build but start each drive in its own isolated PTY or tmux session.
-- **Doctor:** one read-only check that answers "is this instance worth driving?" — process up, right version/build, port owned by us, auth valid. An agent runs this first whenever anything looks off.
-- **Drive:** the harness recipe with real selectors/commands from this repo, not examples. Prefer stable handles (ARIA labels, data attributes, prompt strings, route paths) over coordinates and tab order.
-- **Evidence** — Specify where to save proof of each claim. Capture the real user action and resulting state, using the fewest artifacts that show both. Independently verify side effects such as writes or sent messages. Internal setters and test-only endpoints cannot prove a user path. Use mocks only at existing production boundaries. For dry runs and test modes, observe files, network activity or git refs to establish what was actually skipped.
-- **Cleanup:** how to tear down instances the run created. Never kill by process name; kill what you started. Cleanup removes instances and scratch state, never the evidence: proof artifacts survive the teardown, in a location the skill names.
-- **Helpers:** any script the skill ships is executable and its invocation is shown in the skill body. A helper the reader has to reverse-engineer is not a helper.
+Inline common commands and checks. Link conditional details beside the step with a short trigger and purpose. Make helpers executable and show how to run them.
 
-## 3. Seed the feature map
+- **Scope.** Use the map index to select the requested and affected scenarios, plausible regressions and distinct entry points. Expand on related findings. For audits cover every applicable path in scope. Report unrelated issues separately.
+- **Launch.** Require only startup dependencies here. Isolate ports, profiles and data. Refuse shared instances or unconfirmed targets. For each command needing injected config, check required keys and target inside the approved runner. Fail closed on missing or unsafe config. Never expose secrets or fall back to ambient values. Include required cold migrations and seeds. Await a launcher that signals readiness or give a usability probe, timeout and failure output. Never use fixed sleeps.
+- **Doctor and recheck.** Give a read-only check for ownership, build, readiness and auth as applicable. Run before driving, on trouble and before reuse. Specify rebuild and restart triggers. Reuse only this run's healthy instance. Give each short CLI/TUI drive a fresh PTY or tmux session on the current build. Rerun affected paths after fixes.
+- **Drive.** Prefer existing harnesses and stable selectors or commands. Check each selected path's dependencies, data and allowed effects before acting. Fail affected paths on unmet requirements. Report absent optional tools and skip only their checks. Surface errors from installed tools.
+- **Proof.** Save minimal action and result evidence per exercised path at a named location outside scratch. When supported, diff deterministic UI snapshots or screenshots against a baseline with matched inputs, viewport and settled state. Prove effects separately by reading the destination or observing traffic, including absence of effects in dry runs and test modes. Internal setters and test endpoints cannot prove user actions. Mock only at existing production boundaries. Claim only paths actually exercised. Report gaps and reasons.
+- **Cleanup.** On success, failure or cancellation stop only owned processes by handle, remove run state and retain proof.
 
-Create `<skills dir>/verify-<app>/features/README.md` plus one file per user-facing feature you can identify (aim for the top 3-5 to start, from routes, commands, menus, or docs). Follow the shape in [`references/feature-map-example/`](references/feature-map-example/), with a README index and one file per feature. Each file answers, from the user's point of view: what the feature is, how to reach it, how to drive it with the harness, and what observable end state proves it works. The four H2s are `Sub-features`, `How to get to it (user POV)`, `Driving it with <harness>`, and `Gotchas`. If the seed data lacks a precondition that a journey needs, the journey reports a failure and the reason goes in that feature's `Gotchas`. Never weaken the journey to make it pass.
+## 4. Map features
 
-List all supported entry points. In the index, show how to choose scenarios for a narrow change and when shared behavior requires checking multiple paths. Claim coverage only for paths actually exercised.
+Index scenarios and entry points. Show when shared behavior requires multiple paths. For a new map, use `features/README.md` and one file per feature. Seed 3–5 leading features where available.
 
-## 4. Prove the generated skill before handing it over
+Pair stable scenario IDs and outcomes with every supported entry point. Keep path-specific prerequisites, user actions, exact commands and proof together. Exercise selected entries separately. Note traps such as missing seeds. Fail the affected journey without weakening it. Use headings only where they aid navigation.
 
-Run its own instructions end to end once: launch, doctor, drive ONE mapped feature (one is enough; the map exists so later runs can cover the rest), capture evidence, clean up. After cleanup, confirm the evidence still exists at the named location — a cleanup that eats the proof fails this step. Fix what fails, and run the generated cleanup after every failed iteration too, so broken attempts don't strand processes and ports. A generated skill that was never executed is a draft, not a deliverable. If you proved it in a stand-in for the real target (a container in place of a fresh VM, a local stack in place of a remote one), list every setup step the stand-in did that the target will not. Those steps stay unverified until a run on the real target covers them.
+For sample routing or drive steps, see the [example index](references/feature-map-example/README.md) and follow only the relevant link.
 
-## 5. Offer the maintenance loop
+## 5. Prove the skill
 
-Point the user at `/maintain-verification-skill` for keeping the map honest as the app changes. Suggest a cadence only if they ask.
+Confirm all discovery links resolve to one `SKILL.md` and all pointers work. Rerun reconciliation on unchanged inputs and expect no diff.
+
+Follow the recipe from launch through doctor, drive, proof and cleanup for one mapped path per distinct execution strategy (setup or driver). Where applicable, omit an optional tool and confirm independent checks still run. Withhold a required dependency and confirm the affected path fails before unsafe work, without fallback. Verify owned resources are gone and evidence survives every attempt. Fix failures and retry.
+
+Report paths, evidence and gaps. Unproven strategies stay drafts. List setup steps supplied by stand-ins as unverified until exercised on the real target.
