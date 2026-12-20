@@ -1,12 +1,12 @@
 ---
-name: create-environment-skill
-description: "Generate or reconcile a project-local skill for provisioning, sharing, recovering and removing disposable development environments."
+name: create-provision-skill
+description: "Generate or reconcile a project-local provision skill that reuses safe resources and isolates mutable state for development and testing."
 disable-model-invocation: true
 ---
 
-# Create an environment skill
+# Create a provision skill
 
-Generate one `environment` skill per system, usually at the repository root in `.claude/skills/environment/` for Claude Code or `.agents/skills/environment/` for other Agent Skills harnesses. Apps that share infrastructure share the skill. Split only for independent systems.
+Generate one `provision` skill per system, usually at the repository root in `.claude/skills/provision/` for Claude Code or `.agents/skills/provision/` for other Agent Skills harnesses. Apps that share infrastructure share the skill. Split only for independent systems.
 
 ## 1. Discover the whole system
 
@@ -31,7 +31,7 @@ Teach the generated skill to infer the smallest sufficient set from the requeste
 
 ## 4. Write the operating instructions
 
-Give `SKILL.md` the YAML field `name: environment` and a model-facing `description` covering acquisition, reuse, inspection, recovery and cleanup. Enable automatic invocation. Keep the skill independent of other skills and orchestration workflows. Use the project's configuration and secret mechanisms to connect consumers.
+Give `SKILL.md` the YAML field `name: provision` and a model-facing `description` covering provisioning, safe reuse, inspection, recovery and cleanup of development and test resources. Enable automatic invocation. Keep the skill independent of other skills and orchestration workflows. Use the project's configuration and secret mechanisms to connect consumers.
 
 An individual agent or orchestrator can own an environment. Reuse a compatible supplied environment, including its mutable state. Otherwise create an isolated one. Consumers can add resources to the supplied environment. Only the owner tears down the environment, including those additions. Sequence conflicting operations or isolate only the conflicting resource.
 

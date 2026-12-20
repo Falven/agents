@@ -1,0 +1,5 @@
+interface:
+  display_name: "Create Provision Skill"
+  short_description: "Generate a project-local provisioning skill"
+policy:
+  allow_implicit_invocation: false
