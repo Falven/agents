@@ -1,60 +1,59 @@
 ---
 name: create-provision-skill
-description: "Generate or reconcile a project-local provision skill that reuses safe resources and isolates mutable state for development and testing."
+description: "Establish disposable environments with the project's infrastructure and commands. Generate or reconcile a provision skill for safe reuse, isolation and cleanup."
 disable-model-invocation: true
 ---
 
 # Create a provision skill
 
-Generate one `provision` skill per system, usually at the repository root in `.claude/skills/provision/` for Claude Code or `.agents/skills/provision/` for other Agent Skills harnesses. Apps that share infrastructure share the skill. Split only for independent systems.
+Make provisioning work from a normal checkout with no agent skills installed. Put resource definitions in the project's infrastructure as code (IaC), lifecycle operations in repository commands, and selection rules and usage in `provision`.
 
-## 1. Discover the whole system
+## 1. Discover and reconcile
 
-On every invocation, read any existing skill and trace actual resource use from infrastructure definitions, configuration, application code, tests and setup commands. Follow references to accessible infrastructure repositories. Include local state, exclusive devices and external effects. Ask only about decisions the evidence cannot settle.
+On every invocation, inspect existing skills, IaC, configuration, scripts, application code and tests. Follow references to accessible infrastructure repositories. Trace each resource to its definition, consumers, dependencies, locations, permissions, data sources, capacity costs and cleanup requirements. Include exclusive devices, local state and external effects. Record secret locations only.
 
-For each resource, identify its consumers, dependencies, location, supported operations, isolation boundary, data sources, access controls, capacity costs and everything provisioning leaves behind. Record secret locations only. Account for every resource, including those with no safe provisioning path.
+Reconcile the entire system without asking the user to select resources. Add missing capabilities, repair invalid ones and preserve working implementations. Remove obsolete generated entries and unused helpers only after checking callers and outstanding allocations. Keep recovery and teardown available until owners release them. Ask only about unresolved decisions.
 
-## 2. Reconcile and implement
+## 2. Establish disposable provisioning
 
-Invoke `writing-for-agents` and read its `SKILL-MECHANICS.md` before writing. Reconcile the entire resource map without asking the user to select resources. Add missing capabilities, repair invalid ones and preserve working implementations. Remove obsolete definitions and unused helpers. Check for outstanding allocations first. Keep recovery and cleanup support until owners remove outstanding allocations.
+Reuse native tooling. Extract inline definitions when needed to share them. Compose the requested subset from the same modules, manifests or templates. Share versions, configuration and health checks. Parameterize intentional differences such as identity, access, networking, storage and restart policy. Keep migrations and data preparation in project commands.
 
-Prefer existing project commands and native platform controls. Fill gaps with executable helpers inside the skill. Keep changes within the skill directory. Propose any necessary outside changes separately. Obtain authorization for persistent infrastructure changes, changes to security boundaries or additional expense.
+Before changing shared IaC, capture a read-only plan or equivalent for each affected persistent target. Preserve resource addresses or declare moves. Isolate disposable state, locks, credentials and resource identities from persistent targets and other environments. Refuse a mismatched target before any write. Obtain authorization for persistent changes, changes to security boundaries or additional expense.
 
-## 3. Choose resources and data
+Expose exact commands in the project's usual tooling. Add helpers there only for missing behavior. Enforce target and ownership checks in tooling. Use native configuration and secret handling. Never require a file from the skill directory to run these commands.
 
-Teach the generated skill to infer the smallest sufficient set from the requested task, acceptance criteria and commands to run. Include dependencies on demand. Some tasks need nothing.
+- **One command.** Prefer scoped execution. Acquire dependencies, wait for readiness, pass configuration to the child and preserve its exit status. Release owned resources on success, failure or cancellation. Report cleanup failures.
+- **Repeated or shared use.** Assign an ID on creation. Return connection instructions and extend by ID. An individual or orchestrator can own it. Consumers can add resources. Sequence conflicting operations or isolate just the affected resource. Serialize updates to the same environment and preserve its full desired resource set. Concurrent requests for one resource must converge. Roll back only partial additions on failure.
+- **Status and doctor.** Recover allocations and owners by ID from native state or minimal nonsecret metadata, even after worktree removal. Check the actual target, access, version, data and readiness read-only.
+- **Destroy.** Verify ownership and authority. Consumers remove their scratch files. On success, failure or cancellation, the owner waits for consumers to finish and releases all owned resources, including volumes, processes and credentials. Preserve borrowed resources and independent evidence. Verify removal, report leftovers and retain recovery state for retries. After interruption, resume by ID. Retain resources after completion only by explicit request. Never infer abandonment or schedule deletion.
 
-- **Isolation.** Isolate writes, exclusive access and unknown effects between independent environments. Share immutable resources and enforced read-only access when concurrent changes cannot invalidate results. Otherwise use a stable copy. Choose the fastest, cheapest logical or physical isolation that supports the operation and reliable cleanup. Disable unnecessary external effects. Use authorized sandboxes where possible. If isolation fails, report the gap and continue independent work. Never fall back to shared mutable services.
-- **Placement.** Default to remote. Use local resources for lightweight work when faster and cheaper. Check capacity before expensive operations. Ask if placement remains unclear.
-- **Data.** Choose empty, seeded, sampled or full relevant data. Establish approved read-only sources during generation. Exclude production by default. Allowlist required data, omit credentials and unrelated personal state, and verify relationships and task prerequisites. Prefer native branches or clones, then direct streaming. Remove temporary exports immediately, including on failure. Keep persistent copies only with explicit approval and a maintenance policy.
-- **Starting state.** Distinguish fresh installation, current revision, upgrade and reproduction. Rehearse upgrades from the previous schema, data and migration history. Record source revision and acquisition time when available. Reuse compatible state. Never modify the source or overwrite another consumer's work.
+## 3. Write the selection rules and resource map
 
-## 4. Write the operating instructions
+Invoke `writing-for-agents` and read its `SKILL-MECHANICS.md`. Generate one skill per system, usually at the repository root in `.claude/skills/provision/` for Claude Code or `.agents/skills/provision/` for other Agent Skills harnesses. Give `SKILL.md` the YAML field `name: provision` and a model-facing description covering selection, provisioning, reuse, recovery and cleanup. Enable automatic invocation. Keep it independent of other skills.
 
-Give `SKILL.md` the YAML field `name: provision` and a model-facing `description` covering provisioning, safe reuse, inspection, recovery and cleanup of development and test resources. Enable automatic invocation. Keep the skill independent of other skills and orchestration workflows. Use the project's configuration and secret mechanisms to connect consumers.
+Infer the minimum resources and dependencies from the task, acceptance criteria and commands. Generate a project-specific decision table. Apply the first matching row per operation.
 
-An individual agent or orchestrator can own an environment. Reuse a compatible supplied environment, including its mutable state. Otherwise create an isolated one. Consumers can add resources to the supplied environment. Only the owner tears down the environment, including those additions. Sequence conflicting operations or isolate only the conflicting resource.
-
-Give exact commands and observable results for these operations. Use native command names. Enforce safety in tooling wherever possible.
-
-| Operation | Required behavior |
+| Condition | Action |
 |---|---|
-| Create | Assign a unique ID on first use. Track ownership from the first allocation. Return the ID and connection instructions. Concurrent requests for the same compatible resource converge on one ready instance. Preserve existing data when extending. On failure, undo only partial additions from that operation. |
-| Status | Discover allocations, owners and locations in a fresh session, even after worktree removal. Prefer native metadata. Persist minimal nonsecret state only when needed. |
-| Doctor | Check the effective target, access, isolation, version, data and readiness read-only. Before destructive actions, verify identity, ownership and authority against the actual target. Refuse ambiguity. |
-| Destroy | After consumers finish, remove all owned resources, including temporary files, volumes, processes and credentials. Preserve borrowed resources and independent evidence. Verify removal through the platform. Continue after individual failures, report leftovers and keep retries safe. |
+| No dependency needed | Skip provisioning. |
+| Compatible disposable environment supplied | Reuse it, including its mutable state. |
+| Existing resource is immutable or access is enforceably read-only, and concurrent changes cannot invalidate results | Use it with restricted access. |
+| Safe isolation available | Provision isolated resources or a stable copy. Prefer scoped execution for one command and reuse for repeated or shared work. |
+| No safe path | Report the gap and continue independent work. Never fall back to shared writes. |
 
-On success, failure or cancellation, consumers remove their own scratch state and the owner runs destroy. After interruption, resume by ID and finish cleanup. Never infer abandonment or schedule automatic deletion. Retain resources beyond completion only on explicit request.
+Isolate writes, unknown effects and exclusive access between independent environments. Choose the fastest, cheapest isolation that supports the operation and reliable cleanup. Default to remote. Use local resources for lightweight work when faster and cheaper. Check capacity before expensive operations. Disable unnecessary external effects and prefer authorized sandboxes.
 
-Keep simple projects in one file. For larger systems, write a [minimal resource map](references/resource-map-example/README.md) in `resources/README.md`. Route readers only to the needed resource pages and their dependencies. Document each helper where used. Include no placeholders.
+Choose empty, seeded, sampled or full relevant data. Establish approved read-only sources. Exclude production by default. Allowlist required data, omit credentials and unrelated personal state, and verify relationships and prerequisites. Prefer native branches or clones, then streaming. Remove temporary exports even on failure. Persistent copies require explicit approval and a maintenance policy. Record source revision and acquisition time when available. Rehearse upgrades from the previous schema, data and migration ledger. Never modify the source.
 
-## 5. Prove the result
+Keep simple projects in one file. For larger systems, link a [minimal resource map](references/resource-map-example/README.md) at `resources/README.md`. Load only relevant pages. Point to authoritative definitions instead of copying settings. Give exact commands, readiness signals, limitations and cleanup checks for each supported path.
 
-Run the generated commands for every new, modified or affected capability. Use disposable targets and authorized sources. Fix failures and repeat affected checks.
+## 4. Prove the result
 
-1. Create two independent environments. In one, have two consumers request the same new resource concurrently. Confirm one allocation. Write a marker through one consumer and read it through the other.
-2. Verify the marker never reached the other environment or the source. Extend the first environment without losing state. Confirm the tooling refuses a mismatched target before any write.
-3. Interrupt a run. Rediscover it from a fresh session and resume by ID. Exercise a failed addition and verify that earlier resources survive.
-4. Destroy one environment twice. Verify its resources are gone and the other still works. Clean up every attempt, including temporary data and logs. Check for leftovers even on failure.
+Run the repository commands independently of the skill for each new, modified or affected capability. Use authorized sources and disposable targets. Fix failures and rerun affected checks.
 
-Record only what passed and when. Report unproven paths, blockers and remaining allocations. Preserve valid prior proof. An unchanged rerun must leave the generated files unchanged.
+1. For shared IaC changes, compare persistent plans with the baseline. Require no new persistent changes. Never apply to prove parity.
+2. Check restricted access without writing to the source. Exercise scoped execution on success, failure and cancellation. Check exit status and cleanup.
+3. Create two independent environments. Have two consumers request the same new resource concurrently in one. Confirm one allocation and a shared marker absent from the other environment and source. Extend without losing state. Verify rejection of a mismatched disposable target.
+4. Exercise a failed addition. Interrupt a run and recover from a fresh session. Destroy one environment twice. Verify the other still works. Clean up every attempt and check for leftover resources, data and logs.
+
+Record only what passed and when. Report unproven paths, blockers and remaining allocations. Preserve valid proof. An unchanged rerun must leave files unchanged.

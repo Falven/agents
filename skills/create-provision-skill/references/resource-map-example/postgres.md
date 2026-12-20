@@ -1,19 +1,25 @@
 # PostgreSQL
 
-This example assumes the Notes project's existing `notes-db` CLI. Substitute the target project's proven commands and omit this paragraph in generated output.
+This example assumes the Notes repository supplies `notes-db`. Replace these examples with proven project commands and omit this paragraph in generated output.
 
-Use the remote development server. The database role can access only its own database. Server settings and role changes require a separate instance and are outside this procedure.
+Run from the repository root. Each disposable database has a restricted login on the remote development server. Server settings and role changes require a separate instance, which Notes does not provide.
 
-## Create or reuse
+## Inspect current data
 
-Run `notes-db ensure --environment "$ID" --data seeded` for API work. The command returns the database ID after migrations and sample notes are ready. Repeating it preserves edits. For migration rehearsals, use `--data previous` in a fresh environment. It restores the previous release's schema, ledger and sanitized notes before you apply the candidate migration.
+Run `notes-db inspect --target dev -- pnpm notes:counts`. The command verifies the read-only role before printing counts. Counts can change during the run. For repeatable results, use a disposable copy.
 
-Run `notes-db exec --environment "$ID" -- pnpm dev` to supply the connection to the app without saving credentials.
+## Run one command
 
-## Status and doctor
+Run `notes-db with --data seeded -- pnpm test:api`. It waits for sample notes, supplies the connection, runs the tests and removes the database and login. Check the reported ID is absent from `notes-db list --mine` even if tests fail.
 
-Run `notes-db list --mine` to recover the environment ID, database ID and owner. Run `notes-db check --environment "$ID"` before use. It compares the connected database and role with the allocation, checks the migration ledger and reads a note. Stop on mismatch.
+## Reuse or extend
 
-## Destroy
+For iterative work, run `notes-db ensure --data seeded`. Save the returned environment ID as `ID`. With a supplied environment, use `notes-db ensure --environment "$ID" --data seeded` to add the database or reuse it without resetting edits.
 
-The owner runs `notes-db destroy --environment "$ID"`. It checks the registered database ID and owner before dropping the database and its login. Run `notes-db list --mine` and confirm both allocations are gone. If either remains, retry with the same ID.
+For an upgrade, start fresh with `notes-db ensure --data previous`. Set `ID` to the new ID. Check the previous release's schema, migration ledger and sanitized notes before running `notes-db exec --environment "$ID" -- pnpm db:migrate`.
+
+## Inspect and release
+
+Recover the ID and owner with `notes-db list --mine`. Run `notes-db check --environment "$ID"` before use. It checks the connected database and role against the allocation, validates the ledger and reads a note. Stop on mismatch.
+
+Only the owner runs `notes-db destroy --environment "$ID"` after the last consumer finishes. Confirm the database and login are absent from `notes-db list --mine`. Retry with the same ID if either remains.
