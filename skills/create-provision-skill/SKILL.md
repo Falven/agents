@@ -10,6 +10,8 @@ Make provisioning work from a normal checkout with no agent skills installed. Pu
 
 ## 1. Discover and reconcile
 
+Check prerequisites up front and include the same preflight in `provision`. On the execution host, run the project's CLI through its usual toolchain (`tofu version` for OpenTofu). Check the project's version constraint. If missing or incompatible, give the exact install or upgrade command and ask permission before running it. Recheck before dependent operations.
+
 On every invocation, inspect existing skills, IaC, configuration, scripts, application code and tests. Follow references to accessible infrastructure repositories. Trace each resource to its definition, consumers, dependencies, locations, permissions, data sources, capacity costs and cleanup requirements. Include exclusive devices, local state and external effects. Record secret locations only.
 
 Reconcile the entire system without asking the user to select resources. Add missing capabilities, repair invalid ones and preserve working implementations. Remove obsolete generated files and unused helpers only after checking callers and outstanding allocations. Keep recovery and teardown available until owners release them. Ask only about unresolved decisions.
@@ -18,14 +20,15 @@ Reconcile the entire system without asking the user to select resources. Add mis
 
 Reuse native tooling. Extract inline definitions when needed to share them. Compose the requested subset from the same modules, manifests or templates. Share versions, configuration and health checks. Parameterize intentional differences such as identity, access, networking, storage and restart policy. Keep migrations and data preparation in project commands.
 
-Before changing shared IaC, capture a read-only plan or equivalent for each affected persistent target. Preserve resource addresses or declare moves. Isolate disposable state, locks, credentials and resource identities from persistent targets and other environments. Refuse a mismatched target before any write. Obtain authorization for persistent changes, changes to security boundaries or additional expense.
+Before changing shared IaC, capture a read-only plan or equivalent for each affected persistent target. Preserve resource addresses or declare moves. Give each disposable environment a dedicated state key, workspace or equivalent. Isolate locks, credentials and resource identities from persistent targets and other environments. Refuse a mismatched target before any write. Obtain authorization for persistent changes, changes to security boundaries or additional expense.
 
 Expose exact commands in the project's usual tooling. Add helpers there only for missing behavior. Enforce target and ownership checks in tooling. Use native configuration and secret handling. Never require a file from the skill directory to run these commands.
 
 - **One command.** Prefer scoped execution. Acquire dependencies, wait for readiness, pass configuration to the child and preserve its exit status. Release owned resources on success, failure or cancellation. Report cleanup failures.
 - **Repeated or shared use.** Assign an ID on creation. Return connection instructions and extend by ID. An individual or orchestrator can own it. Consumers can add resources. Sequence conflicting operations or isolate just the affected resource. Serialize updates to the same environment and preserve its full desired resource set. Concurrent requests for one resource must converge. Roll back only partial additions on failure.
 - **Status and doctor.** List managed allocations from the environment's Terraform or OpenTofu state, or the equivalent native inventory. Recover ownership by ID, even after worktree removal. Store only missing nonsecret metadata. Check the actual target, access, version, data and readiness read-only.
-- **Destroy.** Verify ownership and authority. Consumers remove their scratch files. On success, failure or cancellation, the owner waits for consumers to finish and releases all owned resources, including volumes, processes and credentials. Preserve borrowed resources and independent evidence. Verify removal, report leftovers and retain recovery state for retries. After interruption, resume by ID. Retain resources after completion only by explicit request. Never infer abandonment or schedule deletion.
+- **Destroy.** Consumers remove their scratch files. On success, failure or cancellation, the owner waits for consumers, verifies authority and destroys only owned resources, including volumes, processes and credentials. Preserve borrowed resources and independent evidence. Retain resources only on explicit request. Never infer abandonment or schedule deletion.
+- **State cleanup.** Serialize final teardown against provisioning. Verify through the provider that owned resources are gone and through state that no managed resources remain. Only then remove the environment's dedicated state and local backups using backend-supported operations. Verify removal. Preserve other environments, shared backend infrastructure and retention policies. Never use `state rm` as teardown. On failure or interruption, preserve recovery information, report leftovers and retry by ID.
 
 ## 3. Write the provision skill
 
@@ -54,6 +57,6 @@ Run the repository commands independently of the skill for each new, modified or
 1. For shared IaC changes, compare persistent plans with the baseline. Require no new persistent changes. Never apply to prove parity.
 2. Check restricted access without writing to the source. Exercise scoped execution on success, failure and cancellation. Check exit status and cleanup.
 3. Create two independent environments. Have two consumers request the same new resource concurrently in one. Confirm one allocation and a shared marker absent from the other environment and source. Extend without losing state. Verify rejection of a mismatched disposable target.
-4. Exercise a failed addition. Interrupt a run and recover from a fresh session. Destroy one environment twice. Verify the other still works. Clean up every attempt and check for leftover resources, data and logs.
+4. Exercise a failed addition. Interrupt a run and recover from a fresh session. Destroy one environment twice. Verify its resources and dedicated state are gone, the other environment still works and unrelated state is intact. Report any backend-retained versions. Clean up every attempt, including temporary data and logs.
 
 Record only what passed and when. Report unproven paths, blockers and remaining allocations. Preserve valid proof. An unchanged rerun must leave files unchanged.
