@@ -2,6 +2,10 @@
 
 This directory is the maintained source for verifying the user-facing behavior of Notes. Read the index before driving the app, then use the matching feature file as the recipe.
 
+## Choosing scenarios
+
+For a change to the toolbar Search button, open it and check the dialog and focus. For a change to matching shared by the browser and CLI, check matches and misses through both. A comprehensive Search audit covers every applicable [Search scenario](./search.md), including the keyboard shortcut. Report only the paths exercised.
+
 ## Baseline preconditions
 
 - Launch Notes at `http://127.0.0.1:4173` with a disposable data directory.
@@ -23,7 +27,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 ## Proof and skip reporting
 
 - Capture the user action and the resulting state, not only the final screen.
-- UI proof includes an ARIA snapshot and a screenshot with the app identity visible.
+- Use an ARIA snapshot for UI state and a screenshot for visual claims. Reuse evidence when it proves several claims.
 - CLI proof includes the command, stdout, stderr, and exit code.
 - Mutation proof includes a read-only second view of the stored value.
 - Record the feature ID and entry point used with every artifact.
