@@ -12,7 +12,7 @@ Make provisioning work from a normal checkout with no agent skills installed. Pu
 
 On every invocation, inspect existing skills, IaC, configuration, scripts, application code and tests. Follow references to accessible infrastructure repositories. Trace each resource to its definition, consumers, dependencies, locations, permissions, data sources, capacity costs and cleanup requirements. Include exclusive devices, local state and external effects. Record secret locations only.
 
-Reconcile the entire system without asking the user to select resources. Add missing capabilities, repair invalid ones and preserve working implementations. Remove obsolete generated entries and unused helpers only after checking callers and outstanding allocations. Keep recovery and teardown available until owners release them. Ask only about unresolved decisions.
+Reconcile the entire system without asking the user to select resources. Add missing capabilities, repair invalid ones and preserve working implementations. Remove obsolete generated files and unused helpers only after checking callers and outstanding allocations. Keep recovery and teardown available until owners release them. Ask only about unresolved decisions.
 
 ## 2. Establish disposable provisioning
 
@@ -24,10 +24,10 @@ Expose exact commands in the project's usual tooling. Add helpers there only for
 
 - **One command.** Prefer scoped execution. Acquire dependencies, wait for readiness, pass configuration to the child and preserve its exit status. Release owned resources on success, failure or cancellation. Report cleanup failures.
 - **Repeated or shared use.** Assign an ID on creation. Return connection instructions and extend by ID. An individual or orchestrator can own it. Consumers can add resources. Sequence conflicting operations or isolate just the affected resource. Serialize updates to the same environment and preserve its full desired resource set. Concurrent requests for one resource must converge. Roll back only partial additions on failure.
-- **Status and doctor.** Recover allocations and owners by ID from native state or minimal nonsecret metadata, even after worktree removal. Check the actual target, access, version, data and readiness read-only.
+- **Status and doctor.** List managed allocations from the environment's Terraform or OpenTofu state, or the equivalent native inventory. Recover ownership by ID, even after worktree removal. Store only missing nonsecret metadata. Check the actual target, access, version, data and readiness read-only.
 - **Destroy.** Verify ownership and authority. Consumers remove their scratch files. On success, failure or cancellation, the owner waits for consumers to finish and releases all owned resources, including volumes, processes and credentials. Preserve borrowed resources and independent evidence. Verify removal, report leftovers and retain recovery state for retries. After interruption, resume by ID. Retain resources after completion only by explicit request. Never infer abandonment or schedule deletion.
 
-## 3. Write the selection rules and resource map
+## 3. Write the provision skill
 
 Invoke `writing-for-agents` and read its `SKILL-MECHANICS.md`. Generate one skill per system, usually at the repository root in `.claude/skills/provision/` for Claude Code or `.agents/skills/provision/` for other Agent Skills harnesses. Give `SKILL.md` the YAML field `name: provision` and a model-facing description covering selection, provisioning, reuse, recovery and cleanup. Enable automatic invocation. Keep it independent of other skills.
 
@@ -45,7 +45,7 @@ Isolate writes, unknown effects and exclusive access between independent environ
 
 Choose empty, seeded, sampled or full relevant data. Establish approved read-only sources. Exclude production by default. Allowlist required data, omit credentials and unrelated personal state, and verify relationships and prerequisites. Prefer native branches or clones, then streaming. Remove temporary exports even on failure. Persistent copies require explicit approval and a maintenance policy. Record source revision and acquisition time when available. Rehearse upgrades from the previous schema, data and migration ledger. Never modify the source.
 
-Keep simple projects in one file. For larger systems, link a [minimal resource map](references/resource-map-example/README.md) at `resources/README.md`. Load only relevant pages. Point to authoritative definitions instead of copying settings. Give exact commands, readiness signals, limitations and cleanup checks for each supported path.
+Default to a single `SKILL.md`. Point to the project's IaC to discover available resources and give the read-only status command for current allocations. Never duplicate either inventory. Include exact provisioning and cleanup commands, readiness signals and safety constraints the tooling cannot enforce. Add a reference only for operational knowledge an agent cannot readily discover in the repository.
 
 ## 4. Prove the result
 
