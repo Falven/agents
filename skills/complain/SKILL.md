@@ -1,11 +1,9 @@
 ---
 name: complain
-description: "Complain about what slowed you down, filing at most two issues. Use when you finish a task, before your final reply, or when running the nightly complaints pass."
+description: "Complain about what slowed you down, filing at most two issues. Use when you finish a task, before your final reply."
 ---
 
 # Complain
-
-For the **nightly** pass, follow [NIGHTLY.md](NIGHTLY.md) instead of the steps below.
 
 A **complaint** is friction in the environment that cost you time on this task and will cost the next agent too: a flaky test, a broken script, a stale doc. Your own mistakes and the task's inherent difficulty don't count.
 
@@ -32,6 +30,6 @@ Only the agent that owns the whole task complains; a subagent reports friction t
 
    Redact secrets, personal data and private hostnames from quoted output. Label any guess at the cause as a guess.
 
-4. **Leave it broken.** The issue is the whole deliverable; the fix belongs to the nightly pass. A workaround the task needed can stay, and the complaint should mention it.
+4. **Leave it broken.** The issue is the whole deliverable. A workaround the task needed can stay, and the complaint should mention it.
 
 5. **Report.** End your final reply with one line and a link per complaint. If filing failed, include the full complaint there instead.
