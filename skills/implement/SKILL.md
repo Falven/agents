@@ -16,7 +16,7 @@ The goal is the entire plan or spec implemented with `/ponytail` on a single **i
 
 The tickets are not a list of steps. They are a **task graph** with blocking relationships between them. This means there is always a **frontier** of tickets which are ready to be grabbed.
 
-**Implementer subagents** should be run in the background where possible for maximum concurrency. Start every subagent with a fresh context window.
+**Implementer subagents** should be run in the background, where possible, for maximum concurrency. Start every subagent with a fresh context window.
 
 Communication to and from subagents should be sparse. Communicate primarily through **context pointers**: to the spec, tickets, research notes, and previous commits. Don't duplicate information already available via pointers.
 
