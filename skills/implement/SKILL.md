@@ -1,12 +1,12 @@
 ---
 name: implement
-description: Implement the result of /to-spec and /to-tickets in code.
+description: Implement a spec and its tickets, a plan, or what was just discussed, in code.
 disable-model-invocation: true
 ---
 
 # Implement
 
-You have been provided either a plan or a spec. If only a plan, consider whether it qualifies to be turned into a spec.
+You have been provided a spec, a plan, or just this conversation.
 
 A spec should have tickets associated with it, describing how to implement the spec.
 
@@ -22,23 +22,34 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 ## Steps
 
-1. Read the spec and tickets to understand the task graph.
+1. Read the spec and tickets, when the work has them, to understand the task graph.
 
-2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a directory outside the repo, accessible by all future subagents. This lets **implementer subagents** focus on implementation rather than exploration.
+2. Create the integration branch. If the issue tracker closes work through PRs, or the user asks for one, open a draft PR after the first merge in step 6 (a branch with no commits ahead of main can't open one), marked as closing the spec and tickets.
 
-3. Create the integration branch. If the issue tracker closes work through PRs, or the user asks for one, open a draft PR after the first merge in step 5 (a branch with no commits ahead of main can't open one), marked as closing the spec and tickets.
+3. **Write down what was agreed**, before any code. Subagents cannot see this conversation. **Agreed** means the user said it or accepted it; list your own unanswered suggestions to the user as open, and keep them out of the files.
+   - **Terms and decisions:** call the Skill tool with `domain-modeling` to record what the conversation settled.
+   - **Spec and tickets**, when the work needs more than one ticket:
+     - Missing: call the Skill tool with `to-spec`, then `to-tickets`.
+     - Already written or updated for this work: use them as they are.
+     - Older than what was agreed: edit them in place.
 
-4. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Each implementer subagent:
+   Work that fits one ticket needs neither: put what was agreed in the implementer's prompt.
+
+   Commit every file this changes on the integration branch, so each worktree starts with it. Done when everything the user agreed to is somewhere a subagent will read it.
+
+4. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a directory outside the repo, accessible by all future subagents. This lets **implementer subagents** focus on implementation rather than exploration.
+
+5. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
    - calls the Skill tool with `tdd` to build the ticket;
    - merges the integration branch tip into its own branch before reporting done
 
-5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**.
+6. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**.
 
-6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
+7. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
 
-7. Once all tickets are complete, call the Skill tool with `code-review` on the integration branch. Fix all issues raised by the code review in a single fresh **implementer subagent**.
+8. Once all tickets are complete, call the Skill tool with `code-review` on the integration branch. Fix all issues raised by the code review in a single fresh **implementer subagent**.
 
-8. Call the Skill tool with `land` on the integration branch. It delivers through the draft PR when one exists, and as a local fast-forward otherwise; after a fast-forward, resolve each ticket the way the issue tracker closes work.
+9. Call the Skill tool with `land` on the integration branch. It delivers through the draft PR when one exists, and as a local fast-forward otherwise; after a fast-forward, resolve each ticket the way the issue tracker closes work.
 
-9. Clean up all **implementer subagent** worktrees.
+10. Clean up all **implementer subagent** worktrees.

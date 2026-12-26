@@ -1,5 +1,5 @@
 interface:
   display_name: "Implement"
-  short_description: "Implement a spec and its tickets"
+  short_description: "Implement a spec, plan or discussion"
 policy:
   allow_implicit_invocation: false

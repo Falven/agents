@@ -1,6 +1,6 @@
 ---
 name: domain-modeling
-description: Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing a GLOSSARY.md, or recording or editing an ADR.
+description: Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing a GLOSSARY.md, recording or editing an ADR, or starting to build after a discussion that settled new terms or design decisions.
 ---
 
 # Domain modeling
@@ -72,3 +72,7 @@ Only offer to create an ADR when all three are true:
 3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
 
 If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
+
+## After a discussion
+
+When the discussion is over and building is next, go back over the conversation and record what it settled: each term it introduced or redefined, and each decision that passes the three ADR tests, with the reason the user gave. Settled means the user said it or accepted it; leave out your own unanswered suggestions. The user has already decided, so write these without offering them first. Ask only about contradictions and missing reasons, all in one message. Done when every settled term and qualifying decision is recorded.
